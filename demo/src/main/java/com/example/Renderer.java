@@ -13,6 +13,8 @@ import static org.lwjgl.stb.STBImage.*;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 class Vertex {
     public float x, y, z;
@@ -205,10 +207,28 @@ class Material {
 }
 
 class Font {
+    public static class Quad {
+        public final float x0, y0, x1, y1;
+        public final float u0, v0, u1, v1;
+
+        public Quad(float x0, float y0, float x1, float y1,
+                    float u0, float v0, float u1, float v1) {
+            this.x0 = x0;
+            this.y0 = y0;
+            this.x1 = x1;
+            this.y1 = y1;
+            this.u0 = u0;
+            this.v0 = v0;
+            this.u1 = u1;
+            this.v1 = v1;
+        }
+    }
+
     private int texture_id;
     private STBTTBakedChar.Buffer char_data;
     private int bitmap_width, bitmap_height;
     private int character_height;
+    private List<Quad> temp_quads;
 
     public Font(String filename, int pixel_size) throws Exception {
         byte[] bytes = Files.readAllBytes(Path.of(filename));
@@ -236,6 +256,8 @@ class Font {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
         
         glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, bitmap_width, bitmap_height, 0, GL_ALPHA, GL_UNSIGNED_BYTE, bitmap);
+
+        temp_quads = new ArrayList<>();
     }
 
     public int GetTexture() { return texture_id; }
@@ -301,19 +323,19 @@ class Font {
         }
     }
 
-    public void DrawText3D(String text, float scale, float r, float g, float b, float a) {
+    public float PrepareText3D(String text, float scale) {
+        temp_quads.clear();
+        if (text == null || text.isEmpty()) return 0;
+
         try (MemoryStack stack = MemoryStack.stackPush()) {
             float[] current_x = {0};
             float[] current_y = {0};
             float baseline = 0;
             STBTTAlignedQuad q = STBTTAlignedQuad.malloc(stack);
 
-            glBindTexture(GL_TEXTURE_2D, texture_id);
-
+            float width = 0;
             float font_scale = scale * (1.0f / character_height);
 
-            glColor4f(r, g, b, a);
-            glBegin(GL_TRIANGLES);
             for (int index = 0; index < text.length(); index++) {
                 char codepoint = text.charAt(index);
                 if (codepoint < 32 || codepoint >= 128) continue;
@@ -331,22 +353,48 @@ class Font {
                 float u1 = q.s1();
                 float v1 = q.t1();
                 
-                glTexCoord2f(u0, v0);
-                glVertex3f(x0, y0, 0);
-                glTexCoord2f(u1, v0);
-                glVertex3f(x1, y0, 0);
-                glTexCoord2f(u1, v1);
-                glVertex3f(x1, y1, 0);
-
-                glTexCoord2f(u0, v0);
-                glVertex3f(x0, y0, 0);
-                glTexCoord2f(u1, v1);
-                glVertex3f(x1, y1, 0);
-                glTexCoord2f(u0, v1);
-                glVertex3f(x0, y1, 0);
+                temp_quads.add(new Quad(x0, y0, x1, y1, u0, v0, u1, v1));
+                width = Math.max(width, current_x[0] * font_scale);
             }
-            glEnd();
+            return width;
         }
+    }
+
+    public void DrawText3D(String text, float scale, float r, float g, float b, float a) {
+        PrepareText3D(text, scale);
+
+        glBindTexture(GL_TEXTURE_2D, texture_id);
+        glColor4f(r, g, b, a);
+
+        glBegin(GL_TRIANGLES);
+        for (int index = 0; index < temp_quads.size(); index++) {
+            Quad quad = temp_quads.get(index);
+
+            float x0 = quad.x0;
+            float y0 = quad.y0;
+            float x1 = quad.x1;
+            float y1 = quad.y1;
+
+            float u0 = quad.u0;
+            float v0 = quad.v0;
+            float u1 = quad.u1;
+            float v1 = quad.v1;
+                
+            glTexCoord2f(u0, v0);
+            glVertex3f(x0, y0, 0);
+            glTexCoord2f(u1, v0);
+            glVertex3f(x1, y0, 0);
+            glTexCoord2f(u1, v1);
+            glVertex3f(x1, y1, 0);
+
+            glTexCoord2f(u0, v0);
+            glVertex3f(x0, y0, 0);
+            glTexCoord2f(u1, v1);
+            glVertex3f(x1, y1, 0);
+            glTexCoord2f(u0, v1);
+            glVertex3f(x0, y1, 0);
+        }
+        glEnd();
     }
 
     public void Finish() {
