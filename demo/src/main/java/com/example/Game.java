@@ -1000,6 +1000,8 @@ public class Game {
                 }
                 */
 
+                // Basic craph.
+                /*
                 if (count > 0) {
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
@@ -1052,6 +1054,100 @@ public class Game {
 
                         glPushMatrix();
                         glTranslatef(x-w*0.5f, y+0.25f, z);
+                        font.DrawPreparedQuads(1,1,1,1);
+                        glPopMatrix();
+                    }
+                    glEnable(GL_DEPTH_TEST);
+                    glDisable(GL_BLEND);
+                    glEnable(GL_LIGHTING);
+                }
+                */
+
+                // Crosshatched 3D curve ribbon.
+                if (count > 0) {
+                    float spacing_x = 1.4f;
+                    float start_x = -((count - 1) * spacing_x) * 0.5f;
+
+                    glDisable(GL_LIGHTING);
+                    glDisable(GL_TEXTURE_2D);
+
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    glLineWidth(1.5f);
+                    glColor4f(0.35f, 0.75f, 0.9f, 0.45f);
+                    glBegin(GL_LINES);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+                        float x = start_x + index * spacing_x;
+                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
+
+                        // Vertical drop to floor at (x,0,z).
+                        glVertex3f(x,y,z);
+                        glVertex3f(x,0,z);
+
+                        // Diagonal crosshatch to next point's floor projection.
+                        if ((index+1) < count) {
+                            LiveDataRow next = current_data.get(index+1);
+                            float nx = start_x + (index+1) * spacing_x;
+                            float ny = Math.max(0.15f, Math.min(2.5f, (float)next.temp * 0.05f));
+                            float nz = Math.max(-1.25f, Math.min(1.25f, (((float) next.humidity / 100.0f) * 2.5f) - 1.25f));
+
+                            glVertex3f(x,y,z);
+                            glVertex3f(nx,0,nz);
+
+                            glVertex3f(x,0,z);
+                            glVertex3f(nx,ny,nz);
+                        }
+                    }
+                    glEnd();
+                    glDisable(GL_BLEND);
+
+                    // Main 3D curve.
+                    // y=temp, z=humidity.
+                    glLineWidth(3.0f);
+                    glColor4f(0.15f, 0.9f, 0.7f, 1);
+                    glBegin(GL_LINE_STRIP);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+                        float x = start_x + index * spacing_x;
+                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
+                        glVertex3f(x,y,z);
+                    }
+                    glEnd();
+
+                    // Data points.
+                    glPointSize(8.0f);
+                    glColor4f(1,0.85f,0.25f,1);
+                    glEnable(GL_POINT_SMOOTH);
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    glBegin(GL_POINTS);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+                        float x = start_x + index * spacing_x;
+                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
+                        glVertex3f(x,y,z);
+                    }
+                    glEnd();
+                    glDisable(GL_POINT_SMOOTH);
+
+                    // 3D labels.
+                    glEnable(GL_TEXTURE_2D);
+                    glDisable(GL_DEPTH_TEST);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+                        float x = start_x + index * spacing_x;
+                        float y = Math.max(0.15f, Math.min(2.5f, (float) row.temp * 0.05f));
+                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
+
+                        String label = String.format("(%.0fC, %.0f%%)", row.temp, row.humidity);
+                        float w = font.PrepareText3D(label, 0.26f);
+
+                        glPushMatrix();
+                        glTranslatef(x - w * 0.5f, y + 0.25f, z);
                         font.DrawPreparedQuads(1,1,1,1);
                         glPopMatrix();
                     }
