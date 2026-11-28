@@ -323,6 +323,10 @@ class Font {
         }
     }
 
+    public List<Quad> GetPreparedQuads() {
+        return temp_quads;
+    }
+
     public float PrepareText3D(String text, float scale) {
         temp_quads.clear();
         if (text == null || text.isEmpty()) return 0;
