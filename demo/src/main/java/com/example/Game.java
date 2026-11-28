@@ -241,8 +241,8 @@ class ParticleEmitter {
 public class Game {
     private Window window;
     private Renderer r;
-    ProgramState program_state;
-    Font font;
+    private ProgramState program_state;
+    private Font font;
 
     private int level_width;
     private int level_height;
@@ -255,27 +255,41 @@ public class Game {
     private int tex_particle;
     private int texture_ids[];
 
-    float goal[];
-    float shadow_matrix[];
-    LightSource light0;
-    Material default_material;
-    Material goal_material;
+    private float goal[];
+    private float shadow_matrix[];
+    private LightSource light0;
+    private Material default_material;
+    private Material goal_material;
 
-    float camera_rotation[];
-    float camera_forward[];
-    float camera_right[];
-    float camera_up[];
+    private float camera_rotation[];
+    private float camera_forward[];
+    private float camera_right[];
+    private float camera_up[];
 
-    float player[];
-    float player_orientation[];
-    float ball_radius;
+    private float player[];
+    private float player_velocity[];
+    private float player_friction;
+    private float player_speed;
+    private float rotation_axis[];
+    private float player_orientation[];
+    private float ball_radius;
 
-    ParticleEmitter emitter;
+    private String level_directory_name;
+    private File levels_directory;
+    private String[] level_files;
+    private int level_index;
+    private Level level;
+    private String level_path;
+
+    private float goal_time_wait;
+    private boolean current_goal_reached;
+
+    private ParticleEmitter emitter;
 
     public Game() throws Exception {
         window = new Window(640, 480, "Balls");
         r = new Renderer();
-        program_state = ProgramState.LIVE_DATA;
+        program_state = ProgramState.GAME;
 
         font = new Font("C:/windows/fonts/arial.ttf", 128);
 
@@ -316,6 +330,39 @@ public class Game {
         shadow_matrix = new float[16];
 
         emitter = new ParticleEmitter();
+
+        player_velocity = new float[]{0, 0, 0};
+        player_friction = 0.25f;
+        player_speed = 20.0f;
+        rotation_axis = new float[]{0, 0, 0};
+
+        level_directory_name = "assets/levels";
+        levels_directory = new File(level_directory_name);
+        level_files = levels_directory.list();
+        level_index = 0;
+
+        goal_time_wait = 0;
+        current_goal_reached = false;
+
+        if (level_files.length == 0) {
+            throw new Exception("No level was found");
+        } 
+
+        // Level.
+        level = new Level();
+        level_path = level_directory_name + "/" + level_files[level_index];
+        if (!level.LoadFromFile(level_path, texture_ids)) {
+            throw new Exception("Failed to load level " + level_path);
+        }
+
+        level_width  = level.getWidth();
+        level_height = level.getHeight();
+        level_data   = level.getMap();
+
+        player[0] = level.GetPlayerStartX();
+        player[2] = level.GetPlayerStartZ();
+        goal[0]   = level.GetGoalX();
+        goal[2]   = level.GetGoalZ();
     }
 
     private void DrawScene(float red, float g, float b, float a, boolean shadow_pass) {
@@ -514,6 +561,126 @@ public class Game {
         return rows;
     }
 
+    private void UpdateGame(float dt) throws Exception {
+        float input_vector[] = {0, 0, 0};
+        // Determine the movement vector.
+        if (window.IsButtonDown(Button.MOVE_UP)) {
+            input_vector[2] = -1;
+        }
+        if (window.IsButtonDown(Button.MOVE_DOWN)) {
+            input_vector[2] = 1;
+        }
+        if (window.IsButtonDown(Button.MOVE_LEFT)) {
+            input_vector[0] = -1;
+        }
+        if (window.IsButtonDown(Button.MOVE_RIGHT)) {
+            input_vector[0] = 1;
+        }
+        
+        float input_length = Length3(input_vector);
+        if (input_length != 0) {
+            input_vector[0] /= input_length;
+            input_vector[2] /= input_length;
+        }
+
+        // Local input to world input transform.
+        float world_input_x = input_vector[0] * camera_right[0] + input_vector[2] * camera_forward[0];
+        float world_input_z = input_vector[0] * camera_right[2] + input_vector[2] * camera_forward[2];
+
+        // Apply acceleration to velocity.
+        player_velocity[0] += world_input_x * player_speed * dt;
+        player_velocity[2] += world_input_z * player_speed * dt;
+
+        // Apply friction to velocity.
+        player_velocity[0] *= (float)Math.pow(player_friction, dt);
+        player_velocity[2] *= (float)Math.pow(player_friction, dt);
+
+        float delta_px = player_velocity[0] * dt;
+        float delta_pz = player_velocity[2] * dt;
+
+        player[0] += delta_px;
+        if (CheckCollision(player[0], player[2], ball_radius, level)) {
+            if (Math.abs(player_velocity[0]) > 3.0f) {
+                emitter.SpawnBurst(player[0], player[1]+ball_radius, player[2], 12, 2, 1, 3, 0.18f, 1,0.8f,0.2f);
+            }
+            player[0] -= delta_px;
+            player_velocity[0] = 0;
+        }
+
+        player[2] += delta_pz;
+        if (CheckCollision(player[0], player[2], ball_radius, level)) {
+            if (Math.abs(player_velocity[2]) > 3.0f) {
+                emitter.SpawnBurst(player[0], player[1]+ball_radius, player[2], 12, 2, 1, 3, 0.18f, 1,0.8f,0.2f);
+            }
+            player[2] -= delta_pz;
+            player_velocity[2] = 0;
+        }
+
+        float position_delta[] = {
+            player_velocity[0] * dt,
+            0,
+            player_velocity[2] * dt,
+        };
+
+        float distance = Length3(position_delta);
+        if (distance > 0.0001f) {
+            rotation_axis[0] = position_delta[2] / distance;
+            rotation_axis[1] = 0;
+            rotation_axis[2] = -position_delta[0] / distance;
+
+            float angle = distance / ball_radius;
+            float delta_rotation[] = {0, 0, 0, 1};
+            QuaternionFromAxisAngle(rotation_axis, angle, delta_rotation);
+
+            float q[] = player_orientation;
+            QuaternionMultiply(delta_rotation, q, player_orientation);
+            QuaternionNormalizeOrIdentity(player_orientation);
+        }
+
+        if ((DistanceSquared(player, goal) < 0.5f) && !current_goal_reached) {
+            current_goal_reached = true;
+            goal_time_wait = 0.75f;
+            emitter.SpawnBurst(goal[0], goal[1]+0.5f, goal[2], 48, 3.5f, 2.5f, 6.5f, 0.3f, 1.0f,0.35f,0.2f);
+        }
+
+        if (current_goal_reached) {
+            // Go to next level or game over.
+            if (goal_time_wait <= 0) {
+                current_goal_reached = false;
+                if (level_index < (level_files.length-1)) {
+                    level_index++;
+                    level_path = level_directory_name + "/" + level_files[level_index];
+                    if (!level.LoadFromFile(level_path, texture_ids)) {
+                        throw new Exception("Failed to load level " + level_path);
+                    }
+
+                    level_width  = level.getWidth();
+                    level_height = level.getHeight();
+                    level_data   = level.getMap();
+
+                    player[0] = level.GetPlayerStartX();
+                    player[2] = level.GetPlayerStartZ();
+                    player_velocity[0] = 0;
+                    player_velocity[1] = 0;
+                    player_velocity[2] = 0;
+                    player_orientation[0] = 0;
+                    player_orientation[1] = 0;
+                    player_orientation[2] = 0;
+                    player_orientation[3] = 1;
+                    goal[0]  = level.GetGoalX();
+                    goal[2]  = level.GetGoalZ();
+                } else {
+                    System.out.println("GAME OVER!!!!!!!!");
+                }
+            } else {
+                goal_time_wait -= dt;
+                if (goal_time_wait <= 0) goal_time_wait = 0;
+            }
+        } else {
+            emitter.EmitTrail(player[0], player[1], player[2], player_velocity[0], player_velocity[2], ball_radius, dt);
+        }
+    }
+
     public void Run() throws Exception {
         Map<String, String> env = LoadEnvFile(".env");
         String project_url = env.get("SUPABASE_URL");
@@ -582,39 +749,6 @@ public class Game {
 
         float camera[] = {0, 0, 0};
         float camera_radius = 7.0f;
-
-        float player_velocity[] = {0, 0, 0};
-        float player_friction = 0.25f;
-        float player_speed = 20.0f;
-        float rotation_axis[] = {0, 0, 0};
-
-        String level_directory_name = "assets/levels";
-        File levels_directory = new File(level_directory_name);
-        String[] level_files = levels_directory.list();
-        int level_index = 0;
-
-        float goal_time_wait = 0;
-        boolean current_goal_reached = false;
-
-        if (level_files.length == 0) {
-            throw new Exception("No level was found");
-        } 
-
-        // Level.
-        Level level = new Level();
-        String level_path = level_directory_name + "/" + level_files[level_index];
-        if (!level.LoadFromFile(level_path, texture_ids)) {
-            throw new Exception("Failed to load level " + level_path);
-        }
-
-        level_width  = level.getWidth();
-        level_height = level.getHeight();
-        level_data   = level.getMap();
-
-        player[0] = level.GetPlayerStartX();
-        player[2] = level.GetPlayerStartZ();
-        goal[0]   = level.GetGoalX();
-        goal[2]   = level.GetGoalZ();
 
         // Fog params.
         float fog_density = 0.085f;
@@ -702,124 +836,8 @@ public class Game {
             }
 
             if (program_state == ProgramState.GAME) {
-                float input_vector[] = {0, 0, 0};
-                // Determine the movement vector.
-                if (window.IsButtonDown(Button.MOVE_UP)) {
-                    input_vector[2] = -1;
-                }
-                if (window.IsButtonDown(Button.MOVE_DOWN)) {
-                    input_vector[2] = 1;
-                }
-                if (window.IsButtonDown(Button.MOVE_LEFT)) {
-                    input_vector[0] = -1;
-                }
-                if (window.IsButtonDown(Button.MOVE_RIGHT)) {
-                    input_vector[0] = 1;
-                }
-                
-                float input_length = Length3(input_vector);
-                if (input_length != 0) {
-                    input_vector[0] /= input_length;
-                    input_vector[2] /= input_length;
-                }
-
-                // Local input to world input transform.
-                float world_input_x = input_vector[0] * camera_right[0] + input_vector[2] * camera_forward[0];
-                float world_input_z = input_vector[0] * camera_right[2] + input_vector[2] * camera_forward[2];
-
-                // Apply acceleration to velocity.
-                player_velocity[0] += world_input_x * player_speed * dt;
-                player_velocity[2] += world_input_z * player_speed * dt;
-
-                // Apply friction to velocity.
-                player_velocity[0] *= (float)Math.pow(player_friction, dt);
-                player_velocity[2] *= (float)Math.pow(player_friction, dt);
-
-                float delta_px = player_velocity[0] * dt;
-                float delta_pz = player_velocity[2] * dt;
-
-                player[0] += delta_px;
-                if (CheckCollision(player[0], player[2], ball_radius, level)) {
-                    if (Math.abs(player_velocity[0]) > 3.0f) {
-                        emitter.SpawnBurst(player[0], player[1]+ball_radius, player[2], 12, 2, 1, 3, 0.18f, 1,0.8f,0.2f);
-                    }
-                    player[0] -= delta_px;
-                    player_velocity[0] = 0;
-                }
-
-                player[2] += delta_pz;
-                if (CheckCollision(player[0], player[2], ball_radius, level)) {
-                    if (Math.abs(player_velocity[2]) > 3.0f) {
-                        emitter.SpawnBurst(player[0], player[1]+ball_radius, player[2], 12, 2, 1, 3, 0.18f, 1,0.8f,0.2f);
-                    }
-                    player[2] -= delta_pz;
-                    player_velocity[2] = 0;
-                }
-
-                float position_delta[] = {
-                    player_velocity[0] * dt,
-                    0,
-                    player_velocity[2] * dt,
-                };
-
-                float distance = Length3(position_delta);
-                if (distance > 0.0001f) {
-                    rotation_axis[0] = position_delta[2] / distance;
-                    rotation_axis[1] = 0;
-                    rotation_axis[2] = -position_delta[0] / distance;
-
-                    float angle = distance / ball_radius;
-                    float delta_rotation[] = {0, 0, 0, 1};
-                    QuaternionFromAxisAngle(rotation_axis, angle, delta_rotation);
-
-                    float q[] = player_orientation;
-                    QuaternionMultiply(delta_rotation, q, player_orientation);
-                    QuaternionNormalizeOrIdentity(player_orientation);
-                }
-
-                if ((DistanceSquared(player, goal) < 0.5f) && !current_goal_reached) {
-                    current_goal_reached = true;
-                    goal_time_wait = 0.75f;
-                    emitter.SpawnBurst(goal[0], goal[1]+0.5f, goal[2], 48, 3.5f, 2.5f, 6.5f, 0.3f, 1.0f,0.35f,0.2f);
-                }
-
-                if (current_goal_reached) {
-                    // Go to next level or game over.
-                    if (goal_time_wait <= 0) {
-                        current_goal_reached = false;
-                        if (level_index < (level_files.length-1)) {
-                            level_index++;
-                            level_path = level_directory_name + "/" + level_files[level_index];
-                            if (!level.LoadFromFile(level_path, texture_ids)) {
-                                throw new Exception("Failed to load level " + level_path);
-                            }
-
-                            level_width  = level.getWidth();
-                            level_height = level.getHeight();
-                            level_data   = level.getMap();
-
-                            player[0] = level.GetPlayerStartX();
-                            player[2] = level.GetPlayerStartZ();
-                            player_velocity[0] = 0;
-                            player_velocity[1] = 0;
-                            player_velocity[2] = 0;
-                            player_orientation[0] = 0;
-                            player_orientation[1] = 0;
-                            player_orientation[2] = 0;
-                            player_orientation[3] = 1;
-                            goal[0]  = level.GetGoalX();
-                            goal[2]  = level.GetGoalZ();
-                        } else {
-                            System.out.println("GAME OVER!!!!!!!!");
-                        }
-                    } else {
-                        goal_time_wait -= dt;
-                        if (goal_time_wait <= 0) goal_time_wait = 0;
-                    }
-                } else {
-                    emitter.EmitTrail(player[0], player[1], player[2], player_velocity[0], player_velocity[2], ball_radius, dt);
-                }
-            } // ProgramState.GAME;
+                UpdateGame(dt);
+            }
 
             // Update particles.
             emitter.Update(dt);
