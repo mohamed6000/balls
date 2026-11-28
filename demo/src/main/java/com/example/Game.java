@@ -265,6 +265,7 @@ public class Game {
     private float camera_forward[];
     private float camera_right[];
     private float camera_up[];
+    private float camera_target[];
 
     private float player[];
     private float player_velocity[];
@@ -289,7 +290,7 @@ public class Game {
     public Game() throws Exception {
         window = new Window(640, 480, "Balls");
         r = new Renderer();
-        program_state = ProgramState.GAME;
+        program_state = ProgramState.LIVE_DATA;
 
         font = new Font("C:/windows/fonts/arial.ttf", 128);
 
@@ -363,6 +364,8 @@ public class Game {
         player[2] = level.GetPlayerStartZ();
         goal[0]   = level.GetGoalX();
         goal[2]   = level.GetGoalZ();
+
+        camera_target = new float[]{0,0,0};
     }
 
     private void DrawScene(float red, float g, float b, float a, boolean shadow_pass) {
@@ -583,6 +586,10 @@ public class Game {
             input_vector[2] /= input_length;
         }
 
+        camera_target[0] = player[0];
+        camera_target[1] = player[1];
+        camera_target[2] = player[2];
+
         // Local input to world input transform.
         float world_input_x = input_vector[0] * camera_right[0] + input_vector[2] * camera_forward[0];
         float world_input_z = input_vector[0] * camera_right[2] + input_vector[2] * camera_forward[2];
@@ -784,20 +791,6 @@ public class Game {
         fetcher_thread.setDaemon(true); // Do not prevent the JVM from exiting when main program finishes.
         fetcher_thread.start(); // Start fetching in the background.
 
-        /*
-        while (true) {
-            List<LiveDataRow> current_data = latest_data.get();
-
-            for (LiveDataRow row : current_data) {
-                float x = (float)row.id;
-                float y = (float)row.temp;
-                float z = (float)row.humidity;
-                System.out.printf("[FRAME] id=%d x=%.1f y(temp)=%.1f z(humidity)=%.1f%n", row.id, x, y, z);
-            }
-            Thread.sleep(500);
-        }
-        */
-
         float[] background_color = {0.35f, 0.42f, 0.48f, 1};
 
         double last_pointer_x = 0, last_pointer_y = 0;
@@ -883,9 +876,9 @@ public class Game {
             {
                 float rotation_y = (float)Math.toRadians(camera_rotation[0]);
                 float cy = (float)Math.cos(rotation_y);
-                float target_camera_x = player[0] + camera_radius * (float)(syaw * cy);
-                float target_camera_y = player[1] + camera_radius * (float)Math.sin(-rotation_y);
-                float target_camera_z = player[2] + camera_radius * (float)(cyaw * cy);
+                float target_camera_x = camera_target[0] + camera_radius * (float)(syaw * cy);
+                float target_camera_y = camera_target[1] + camera_radius * (float)Math.sin(-rotation_y);
+                float target_camera_z = camera_target[2] + camera_radius * (float)(cyaw * cy);
 
                 camera[0] += (target_camera_x - camera[0]) * Math.min(1, camera_smoothness * dt);
                 camera[1] += (target_camera_y - camera[1]) * Math.min(1, camera_smoothness * dt);
@@ -921,6 +914,68 @@ public class Game {
 
             if (program_state == ProgramState.GAME) {
                 RenderGame();
+            } else if (program_state == ProgramState.LIVE_DATA) {
+                camera_target[0] = 0;
+                camera_target[1] = 1.5f;
+                camera_target[2] = 0;
+                
+                DrawFloor(1,1,1,1);
+                
+                List<LiveDataRow> current_data = latest_data.get();
+                int count = current_data.size();
+                if (count > 0) {
+                    float bar_half_width = 0.32f;
+                    float bar_width = bar_half_width * 2;
+                    float spacing_x = 1.4f;
+                    float start_x = -((count - 1) * spacing_x) * 0.5f;
+                    
+                    // Draw bars.
+                    glDisable(GL_LIGHTING);
+                    glDisable(GL_TEXTURE_2D);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+
+                        float x = start_x + index * spacing_x;
+                        float z = 0;
+
+                        float bar_height = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        float y_scale = bar_height / bar_width;
+
+                        float red   = 0.2f;
+                        float green = 0.65f;
+                        float blue  = 0.95f;
+
+                        // Bar to represent temp height.
+                        glPushMatrix();
+                        glTranslatef(x, bar_height * 0.5f, z);
+                        glScalef(1, y_scale, 1);
+                        r.DrawCube(0,0,0, bar_half_width, red,green,blue,1);
+                        glPopMatrix();
+                    }
+
+                    // Draw labels on top!
+                    glEnable(GL_TEXTURE_2D);
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    glDisable(GL_DEPTH_TEST);
+                    for (int index = 0; index < count; index++) {
+                        LiveDataRow row = current_data.get(index);
+                        
+                        float x = start_x + index * spacing_x;
+                        float z = 0;
+                        
+                        float bar_height = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        String label = String.format("%.0fC", row.temp);
+                        float width = font.PrepareText3D(label, 0.32f);
+                        glPushMatrix();
+                        glTranslatef(x-width*0.5f, bar_height + 0.35f, z);
+                        font.DrawPreparedQuads(1,1,1,1);
+                        glPopMatrix();
+                    }
+                    glEnable(GL_DEPTH_TEST);
+                    glEnable(GL_LIGHTING);
+                    glDisable(GL_BLEND);
+                }
             }
 
             // Draw Particles.
