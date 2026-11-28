@@ -399,6 +399,10 @@ class Font {
         glEnd();
     }
 
+    public void DrawPreparedQuads(float r, float g, float b, float a) {
+        DrawPreparedQuads(temp_quads, r, g, b, a);
+    }
+
     public void DrawText3D(String text, float scale, float r, float g, float b, float a) {
         PrepareText3D(text, scale);
         DrawPreparedQuads(temp_quads, r, g, b, a);
