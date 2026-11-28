@@ -309,8 +309,9 @@ public class Game {
         };
 
         goal = new float[]{0, 0, 0};
-        light0 = new LightSource(0, 20, 1);
+        light0 = new LightSource(4, 10, 7);
         default_material = new Material();
+        default_material.SetSpecular(0,0,0,1);
         default_material.SetShininess(0);
         goal_material = new Material();
         {
@@ -915,6 +916,9 @@ public class Game {
             if (program_state == ProgramState.GAME) {
                 RenderGame();
             } else if (program_state == ProgramState.LIVE_DATA) {
+                light0.Update();
+                default_material.Update();
+
                 camera_target[0] = 0;
                 camera_target[1] = 1.5f;
                 camera_target[2] = 0;
@@ -928,28 +932,35 @@ public class Game {
                     float bar_width = bar_half_width * 2;
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
+
+                    float temp_z     = 0;
+                    float humidity_z = -1.15f;
+
+                    float temp_color[] = {0.95f, 0.32f, 0.12f};
+                    float humidity_color[] = {0.15f, 0.55f, 0.95f};
                     
                     // Draw bars.
-                    glDisable(GL_LIGHTING);
                     glDisable(GL_TEXTURE_2D);
                     for (int index = 0; index < count; index++) {
                         LiveDataRow row = current_data.get(index);
-
                         float x = start_x + index * spacing_x;
-                        float z = 0;
-
-                        float bar_height = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float y_scale = bar_height / bar_width;
-
-                        float red   = 0.2f;
-                        float green = 0.65f;
-                        float blue  = 0.95f;
 
                         // Bar to represent temp height.
+                        float temp_height  = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
+                        float temp_y_scale = temp_height / bar_width;
                         glPushMatrix();
-                        glTranslatef(x, bar_height * 0.5f, z);
-                        glScalef(1, y_scale, 1);
-                        r.DrawCube(0,0,0, bar_half_width, red,green,blue,1);
+                        glTranslatef(x, temp_height * 0.5f, temp_z);
+                        glScalef(1, temp_y_scale, 1);
+                        r.DrawCube(0,0,0, bar_half_width, temp_color[0],temp_color[1],temp_color[2],1);
+                        glPopMatrix();
+
+                        // Humidity.
+                        float humidity_height  = Math.max(0.15f, Math.min(2.5f, ((float)row.humidity / 100.0f) * 2.5f));
+                        float humidity_y_scale = humidity_height / bar_width;
+                        glPushMatrix();
+                        glTranslatef(x, humidity_height * 0.5f, humidity_z);
+                        glScalef(1, humidity_y_scale, 1);
+                        r.DrawCube(0,0,0, bar_half_width, humidity_color[0],humidity_color[1],humidity_color[2],1);
                         glPopMatrix();
                     }
 
@@ -957,19 +968,28 @@ public class Game {
                     glEnable(GL_TEXTURE_2D);
                     glEnable(GL_BLEND);
                     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                    glDisable(GL_LIGHTING);
                     glDisable(GL_DEPTH_TEST);
                     for (int index = 0; index < count; index++) {
                         LiveDataRow row = current_data.get(index);
-                        
                         float x = start_x + index * spacing_x;
-                        float z = 0;
                         
-                        float bar_height = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        String label = String.format("%.0fC", row.temp);
-                        float width = font.PrepareText3D(label, 0.32f);
+                        float temp_height = Math.max(0.15f, Math.min(2.5f, (float) row.temp * 0.05f));
+                        String temp_label = String.format("%.0fC", row.temp);
+                        float temp_w = font.PrepareText3D(temp_label, 0.30f);
+
                         glPushMatrix();
-                        glTranslatef(x-width*0.5f, bar_height + 0.35f, z);
-                        font.DrawPreparedQuads(1,1,1,1);
+                        glTranslatef(x - temp_w * 0.5f, temp_height + 0.35f, temp_z);
+                        font.DrawPreparedQuads(1, 1, 1, 1);
+                        glPopMatrix();
+
+                        float humidity_height = Math.max(0.15f, Math.min(2.5f, ((float) row.humidity / 100.0f) * 2.5f));
+                        String humidity_label = String.format("%.0f%%", row.humidity);
+                        float humidity_w = font.PrepareText3D(humidity_label, 0.30f);
+
+                        glPushMatrix();
+                        glTranslatef(x - humidity_w * 0.5f, humidity_height + 0.35f, humidity_z);
+                        font.DrawPreparedQuads(1, 1, 1, 1);
                         glPopMatrix();
                     }
                     glEnable(GL_DEPTH_TEST);
