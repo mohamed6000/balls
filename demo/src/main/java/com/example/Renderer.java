@@ -364,15 +364,13 @@ class Font {
         }
     }
 
-    public void DrawText3D(String text, float scale, float r, float g, float b, float a) {
-        PrepareText3D(text, scale);
-
+    public void DrawPreparedQuads(List<Quad> quads, float r, float g, float b, float a) {
         glBindTexture(GL_TEXTURE_2D, texture_id);
         glColor4f(r, g, b, a);
 
         glBegin(GL_TRIANGLES);
-        for (int index = 0; index < temp_quads.size(); index++) {
-            Quad quad = temp_quads.get(index);
+        for (int index = 0; index < quads.size(); index++) {
+            Quad quad = quads.get(index);
 
             float x0 = quad.x0;
             float y0 = quad.y0;
@@ -399,6 +397,11 @@ class Font {
             glVertex3f(x0, y1, 0);
         }
         glEnd();
+    }
+
+    public void DrawText3D(String text, float scale, float r, float g, float b, float a) {
+        PrepareText3D(text, scale);
+        DrawPreparedQuads(temp_quads, r, g, b, a);
     }
 
     public void Finish() {
