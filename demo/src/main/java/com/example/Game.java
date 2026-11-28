@@ -681,6 +681,63 @@ public class Game {
         }
     }
 
+    private void RenderGame() {
+        glEnable(GL_STENCIL_TEST);
+        glStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+        glStencilMask(0xFF);
+
+        light0.Update();
+        default_material.Update();
+        DrawFloor(1, 1, 1, 1);
+
+        glStencilFunc(GL_EQUAL, 1, 0xFFFFFFFF);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+        glStencilMask(0xFF);
+
+        glDepthMask(false);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        CreatePlanarShadowMatrix(light0.GetPositionX(),
+                                light0.GetPositionY(),
+                                light0.GetPositionZ(),
+                                0.002f,
+                                shadow_matrix);
+
+        glPushMatrix();
+        glMultMatrixf(shadow_matrix);
+        DrawScene(0, 0, 0, 0.45f, true);
+        glPopMatrix();
+
+        glDisable(GL_BLEND);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_LIGHTING);
+        glDepthMask(true);
+        glDisable(GL_STENCIL_TEST);
+
+        light0.Update();
+        default_material.Update();
+        DrawScene(1, 1, 1, 1, false);
+
+        // Draw debug light source.
+        {
+            glDisable(GL_LIGHTING);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            r.DrawSphere(light0.GetPositionX(), light0.GetPositionY(), light0.GetPositionZ(), 1, 1, 1, 1);
+
+            glPushMatrix();
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glTranslatef(light0.GetPositionX(), light0.GetPositionY(), light0.GetPositionZ());
+            font.DrawText3D("Light0", 2.15f, 1,1,1,1);
+            glPopMatrix();
+        }
+    }
+
     public void Run() throws Exception {
         Map<String, String> env = LoadEnvFile(".env");
         String project_url = env.get("SUPABASE_URL");
@@ -863,60 +920,7 @@ public class Game {
             glLoadIdentity();
 
             if (program_state == ProgramState.GAME) {
-                glEnable(GL_STENCIL_TEST);
-                glStencilFunc(GL_ALWAYS, 1, 0xFFFFFFFF);
-                glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
-                glStencilMask(0xFF);
-
-                light0.Update();
-                default_material.Update();
-                DrawFloor(1, 1, 1, 1);
-
-                glStencilFunc(GL_EQUAL, 1, 0xFFFFFFFF);
-                glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
-                glStencilMask(0xFF);
-
-                glDepthMask(false);
-                glDisable(GL_LIGHTING);
-                glDisable(GL_TEXTURE_2D);
-                glDisable(GL_CULL_FACE);
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-                CreatePlanarShadowMatrix(light0.GetPositionX(),
-                                        light0.GetPositionY(),
-                                        light0.GetPositionZ(),
-                                        0.002f,
-                                        shadow_matrix);
-
-                glPushMatrix();
-                glMultMatrixf(shadow_matrix);
-                DrawScene(0, 0, 0, 0.45f, true);
-                glPopMatrix();
-
-                glDisable(GL_BLEND);
-                glEnable(GL_TEXTURE_2D);
-                glEnable(GL_LIGHTING);
-                glDepthMask(true);
-                glDisable(GL_STENCIL_TEST);
-
-                light0.Update();
-                default_material.Update();
-                DrawScene(1, 1, 1, 1, false);
-
-                // Draw debug light source.
-                {
-                    glDisable(GL_LIGHTING);
-                    glBindTexture(GL_TEXTURE_2D, 0);
-                    r.DrawSphere(light0.GetPositionX(), light0.GetPositionY(), light0.GetPositionZ(), 1, 1, 1, 1);
-
-                    glPushMatrix();
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    glTranslatef(light0.GetPositionX(), light0.GetPositionY(), light0.GetPositionZ());
-                    font.DrawText3D("Light0", 2.15f, 1,1,1,1);
-                    glPopMatrix();
-                }
+                RenderGame();
             }
 
             // Draw Particles.
