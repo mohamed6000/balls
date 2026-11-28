@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 public class App 
 {
-    static Map<String, String> LoadEnv(String filename) throws IOException {
+    static Map<String, String> LoadEnvFile(String filename) throws IOException {
         Map<String, String> env = new HashMap<>();
         Path path = Path.of(filename);
         if (!Files.exists(path)) {
@@ -88,7 +88,7 @@ public class App
     public static void main( String[] args )
     {
         try {
-            Map<String, String> env = LoadEnv(".env");
+            Map<String, String> env = LoadEnvFile(".env");
             String project_url = env.get("SUPABASE_URL");
             String anon_key = env.get("SUPABASE_ANON_KEY");
 
