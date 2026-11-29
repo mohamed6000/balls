@@ -758,6 +758,15 @@ public class Game {
         camera_target[0] = 0;
         camera_target[1] = 1.5f;
         camera_target[2] = 0;
+
+        int delta = live_data_mode.ordinal();
+        if (window.IsButtonPressed(Button.MOVE_LEFT)) {
+            delta -= 1;
+        } else if (window.IsButtonPressed(Button.MOVE_RIGHT)) {
+            delta += 1;
+        }
+        delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
+        live_data_mode = LiveDataMode.values()[delta];
     }
 
     private void RenderLiveData(AtomicReference<List<LiveDataRow>> latest_data) {
