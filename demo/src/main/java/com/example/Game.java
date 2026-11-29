@@ -754,15 +754,15 @@ public class Game {
         }
     }
 
-    private void RenderLiveData(AtomicReference<List<LiveDataRow>> latest_data) {
-        light0.Update();
-        default_material.Update();
-
+    private void UpdateLiveData() {
         camera_target[0] = 0;
         camera_target[1] = 1.5f;
         camera_target[2] = 0;
-        
-        // DrawFloor(1,1,1,1);
+    }
+
+    private void RenderLiveData(AtomicReference<List<LiveDataRow>> latest_data) {
+        light0.Update();
+        default_material.Update();
         
         List<LiveDataRow> current_data = latest_data.get();
         int count = current_data.size();
@@ -1142,6 +1142,8 @@ public class Game {
 
             if (program_state == ProgramState.GAME) {
                 UpdateGame(dt);
+            } else if (program_state == ProgramState.LIVE_DATA) {
+                UpdateLiveData();
             }
 
             // Update particles.
