@@ -11,6 +11,8 @@ enum Button {
     MOVE_DOWN,
     ACTION,
     LEFT_POINTER,
+    MIDDLE_POINTER,
+    RIGHT_POINTER,
     COUNT,
 }
 
@@ -83,6 +85,10 @@ public class Window {
             Button button_code = Button.UNKNOWN;
             if (key == GLFW_MOUSE_BUTTON_LEFT) {
                 button_code = Button.LEFT_POINTER;
+            } else if (key == GLFW_MOUSE_BUTTON_MIDDLE) {
+                button_code = Button.MIDDLE_POINTER;
+            } else if (key == GLFW_MOUSE_BUTTON_RIGHT) {
+                button_code = Button.RIGHT_POINTER;
             }
 
             int button_index = button_code.ordinal();
