@@ -10,6 +10,7 @@ enum Button {
     MOVE_UP,
     MOVE_DOWN,
     ACTION,
+    LEFT_POINTER,
     COUNT,
 }
 
@@ -76,6 +77,20 @@ public class Window {
         glfwSetCursorPosCallback(window_pointer, (window_ptr, x, y) -> {
             pointer_x = x;
             pointer_y = y;
+        });
+
+        glfwSetMouseButtonCallback(window_pointer, (window_ptr, key, action, mods) -> {
+            Button button_code = Button.UNKNOWN;
+            if (key == GLFW_MOUSE_BUTTON_LEFT) {
+                button_code = Button.LEFT_POINTER;
+            }
+
+            int button_index = button_code.ordinal();
+            if (action == GLFW_PRESS) {
+                buttons[button_index] = true;
+            } else if (action == GLFW_RELEASE) {
+                buttons[button_index] = false;
+            }
         });
 
         glfwSetScrollCallback(window_pointer, (window_ptr, x, y) -> {
