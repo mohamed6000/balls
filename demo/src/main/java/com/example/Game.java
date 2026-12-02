@@ -875,7 +875,8 @@ public class Game {
         int fps_frame_count = 0;
         int current_fps = 0;
 
-        window.PointerLockAndHide(true);
+        window.PointerLockAndHide(program_state == ProgramState.GAME);
+
         double last_frame_time = GLFW.glfwGetTime();
         // Loop.
         while (!window.ShouldClose()) {
@@ -905,12 +906,16 @@ public class Game {
             last_pointer_x = pointer_x;
             last_pointer_y = pointer_y;
 
-            camera_rotation[0] += -delta_y * pointer_sensitivity;
-            camera_rotation[1] += -delta_x * pointer_sensitivity;
+            if ((program_state == ProgramState.GAME) ||
+                (program_state == ProgramState.LIVE_DATA && window.IsButtonDown(Button.RIGHT_POINTER))
+            ) {
+                camera_rotation[0] += -delta_y * pointer_sensitivity;
+                camera_rotation[1] += -delta_x * pointer_sensitivity;
+                if (camera_radius > 18.0f) camera_radius = 18.0f;
+                if (camera_radius <  3.0f) camera_radius = 3.0f;
+            }
+            
             camera_radius += -pointer_scroll;
-            if (camera_radius > 18.0f) camera_radius = 18.0f;
-            if (camera_radius <  3.0f) camera_radius = 3.0f;
-
             if (camera_rotation[0] < -89.0f) camera_rotation[0] = -89.0f;
             if (camera_rotation[0] >  89.0f) camera_rotation[0] =  89.0f;
 
