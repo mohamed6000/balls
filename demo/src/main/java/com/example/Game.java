@@ -330,11 +330,13 @@ public class Game {
         public final long id;
         public final double temp;
         public final double humidity;
+        public final double pressure;
 
-        public LiveDataRow(long id, double temp, double humidity) {
+        public LiveDataRow(long id, double temp, double humidity, double pressure) {
             this.id       = id;
             this.temp     = temp;
             this.humidity = humidity;
+            this.pressure = pressure;
         }
     }
 
@@ -342,6 +344,7 @@ public class Game {
     private static final Pattern ID_PATTERN = Pattern.compile("\"id\"\\s*:\\s*(-?\\d+)");
     private static final Pattern TEMP_PATTERN = Pattern.compile("\"temp\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern HUMIDITY_PATTERN = Pattern.compile("\"humidity\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
+    private static final Pattern PRESSURE_PATTERN = Pattern.compile("\"pressure\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
 
     private static List<LiveDataRow> ParseLiveDataRows(String json) {
         List<LiveDataRow> rows = new ArrayList<>();
@@ -352,12 +355,15 @@ public class Game {
             Matcher id_matcher = ID_PATTERN.matcher(obj);
             Matcher temp_matcher = TEMP_PATTERN.matcher(obj);
             Matcher humidity_matcher = HUMIDITY_PATTERN.matcher(obj);
+            Matcher pressure_matcher = PRESSURE_PATTERN.matcher(obj);
 
-            if (id_matcher.find() && temp_matcher.find() && humidity_matcher.find()) {
+            if (id_matcher.find() && temp_matcher.find() && humidity_matcher.find() && 
+                pressure_matcher.find()) {
                 long id = Long.parseLong(id_matcher.group(1));
-                double temp = Double.parseDouble(temp_matcher.group(1));
+                double temp     = Double.parseDouble(temp_matcher.group(1));
                 double humidity = Double.parseDouble(humidity_matcher.group(1));
-                rows.add(new LiveDataRow(id, temp, humidity));
+                double pressure = Double.parseDouble(pressure_matcher.group(1));
+                rows.add(new LiveDataRow(id, temp, humidity, pressure));
             }
         }
         return rows;
@@ -808,7 +814,7 @@ public class Game {
             throw new IllegalStateException("Missing SUPABASE_URL or SUPABASE_ANON_KEY in .env or environment.");
         }
 
-        String end_point = project_url + "/rest/v1/live_data?select=id,created_at,temp,humidity&order=id.asc";
+        String end_point = project_url + "/rest/v1/live_data?select=id,created_at,temp,humidity,pressure&order=id.asc";
         long poll_interval_ms = 2000;
 
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
