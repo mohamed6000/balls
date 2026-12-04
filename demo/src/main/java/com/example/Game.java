@@ -579,10 +579,6 @@ public class Game {
         return Math.max(0, Math.min(1, value));
     }
 
-    private static float MapRange(float value, float min, float max) {
-        return min + value * (max - min);
-    }
-
     private static float Normalize(double value, double min, double max) {
         if (max <= min) return 0.5f;
         float result = (float)((value-min)/(max-min));
@@ -600,48 +596,71 @@ public class Game {
     private static final double PRESSURE_MIN = 900;
     private static final double PRESSURE_MAX = 1100;
 
-    private void DrawExplorerGrid() {
+    private void DrawGraphGrid(float min_x, float max_x,
+                               float min_y, float max_y,
+                               float min_z, float max_z) {
+        int divisions = 8;
+        float dx = (max_x-min_x)/divisions;
+        float dy = (max_y-min_y)/divisions;
+        float dz = (max_z-min_z)/divisions;
+
         glDisable(GL_LIGHTING);
         glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glLineWidth(1.0f);
-        glColor4f(0.55f, 0.68f, 0.75f, 0.28f);
 
+        glColor4f(0.62f, 0.73f, 0.82f, 0.30f);
         glBegin(GL_LINES);
-        // Floor plane (Y = -2).
-        for (int i = 0; i <= 8; i++) {
-            float p = -2.0f + i * 0.5f;
-            glVertex3f(p, -2.0f, -2.0f);
-            glVertex3f(p, -2.0f,  2.0f);
-            glVertex3f(-2.0f, -2.0f, p);
-            glVertex3f( 2.0f, -2.0f, p);
-        }
+        for (int index = 0; index <= divisions; index++) {
+            float x = min_x + dx * index;
+            float y = min_y + dy * index;
+            float z = min_z + dz * index;
 
-        // Back wall (Z = -2).
-        for (int i = 0; i <= 8; i++) {
-            float p = -2.0f + i * 0.5f;
-            glVertex3f(p, -2.0f, -2.0f);
-            glVertex3f(p,  2.0f, -2.0f);
-            glVertex3f(-2.0f, p, -2.0f);
-            glVertex3f( 2.0f, p, -2.0f);
+            // Plane XZ.
+            glVertex3f(x,     min_y, min_z);
+            glVertex3f(x,     min_y, max_z);
+            glVertex3f(min_x, min_y, z);
+            glVertex3f(max_x, min_y, z);
+
+            // Plane XY.
+            glVertex3f(x,     min_y, min_z);
+            glVertex3f(x,     max_y, min_z);
+            glVertex3f(min_x, y,     min_z);
+            glVertex3f(max_x, y,     min_z);
+
+            // Plane YZ.
+            glVertex3f(min_x, y,     min_z);
+            glVertex3f(min_x, y,     max_z);
+            glVertex3f(min_x, min_y, z);
+            glVertex3f(min_x, max_y, z);
         }
         glEnd();
 
-        // Stronger axis lines.
-        glLineWidth(2.0f);
+        glLineWidth(2.5f);
         glBegin(GL_LINES);
-        glColor4f(0.95f, 0.38f, 0.22f, 0.95f); // Temperature / X.
-        glVertex3f(-2.0f, -2.0f,  2.0f);
-        glVertex3f( 2.0f, -2.0f,  2.0f);
 
-        glColor4f(0.20f, 0.85f, 0.55f, 0.95f); // Humidity / Y.
-        glVertex3f(-2.0f, -2.0f,  2.0f);
-        glVertex3f(-2.0f,  2.0f,  2.0f);
+        // X axis.
+        glColor4f(0.98f, 0.40f, 0.24f, 1.0f);
+        glVertex3f(min_x, min_y, min_z);
+        glVertex3f(max_x, min_y, min_z);
 
-        glColor4f(0.30f, 0.60f, 1.0f, 0.95f); // Pressure / Z.
-        glVertex3f(-2.0f, -2.0f, -2.0f);
-        glVertex3f(-2.0f, -2.0f,  2.0f);
+        // Y axis.
+        glColor4f(0.22f, 0.88f, 0.55f, 1.0f);
+        glVertex3f(min_x, min_y, min_z);
+        glVertex3f(min_x, max_y, min_z);
+
+        // Z axis.
+        glColor4f(0.32f, 0.62f, 1.0f, 1.0f);
+        glVertex3f(min_x, min_y, min_z);
+        glVertex3f(min_x, min_y, max_z);
+
         glEnd();
+
         glLineWidth(1.0f);
+        glDisable(GL_BLEND);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_LIGHTING);
     }
 
     private void DrawExplorerLabels(List<LiveDataRow> data, int selected_local_index) {
@@ -653,9 +672,14 @@ public class Game {
 
         String[] axis_labels = {"Temperature (C)", "Humidity (%)", "Pressure (hPa)"};
         float[][] positions = {
-            {0.55f, -2.25f, 2.0f},
-            {-2.0f, 2.25f, 2.0f},
-            {-2.0f, -2.25f, 0.0f}
+            { 2.0f, -2.25f, -2.0f},
+            {-2.0f, 2.25f, -2.0f},
+            {-2.0f, -2.25f, 2.0f}
+        };
+        float[][] colors = {
+            {0.98f, 0.40f, 0.24f},
+            {0.22f, 0.88f, 0.55f},
+            {0.32f, 0.62f, 1.0f},
         };
 
         for (int i = 0; i < axis_labels.length; i++) {
@@ -663,7 +687,7 @@ public class Game {
             float width = font.PrepareText3D(label, 0.22f);
             glPushMatrix();
             glTranslatef(positions[i][0] - width*0.5f, positions[i][1], positions[i][2]);
-            font.DrawPreparedQuads(1, 1, 1, 1);
+            font.DrawPreparedQuads(colors[i][0],colors[i][1],colors[i][2], 1);
             glPopMatrix();
         }
 
@@ -673,7 +697,7 @@ public class Game {
                                            latest.temp, latest.humidity, latest.pressure, latest.id);
         float latestWidth = font.PrepareText3D(latestLabel, 0.24f);
         glPushMatrix();
-        glTranslatef(-latestWidth * 0.5f, 2.30f, 0.0f);
+        glTranslatef(-latestWidth * 0.5f, 2.30f, 2.0f);
         font.DrawPreparedQuads(1.0f, 1.0f, 1.0f, 1.0f);
         glPopMatrix();
 
@@ -685,7 +709,7 @@ public class Game {
             );
             float selectedWidth = font.PrepareText3D(selectedLabel, 0.22f);
             glPushMatrix();
-            glTranslatef(-selectedWidth * 0.5f, 2.02f, 0.0f);
+            glTranslatef(-selectedWidth * 0.5f, 2.02f, 2.0f);
             font.DrawPreparedQuads(0.95f, 0.95f, 0.75f, 1.0f);
             glPopMatrix();
         }
@@ -697,8 +721,8 @@ public class Game {
 
     private void RenderGraphExplorer(List<LiveDataRow> all_data) {
         // Bound rendering cost and keep the most recent observations visible.
-        final int maxVisible = 128;
-        int first = Math.max(0, all_data.size() - maxVisible);
+        int max_visible = 128;
+        int first = Math.max(0, all_data.size() - max_visible);
         List<LiveDataRow> data = all_data.subList(first, all_data.size());
         int count = data.size();
 
@@ -712,8 +736,6 @@ public class Game {
             ys[i] = MapToWorld(Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX));
             zs[i] = MapToWorld(Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX));
         }
-
-        DrawExplorerGrid();
 
         glDisable(GL_LIGHTING);
         glDisable(GL_TEXTURE_2D);
@@ -755,7 +777,8 @@ public class Game {
         }
         glEnd();
 
-        // Main observations. The latest sample is larger and bright yellow.
+        // Main observations.
+        // The latest sample is larger and bright yellow.
         glEnable(GL_POINT_SMOOTH);
         glPointSize(9.0f);
         glBegin(GL_POINTS);
@@ -813,6 +836,7 @@ public class Game {
             glEnable(GL_LIGHTING);
             return;
         }
+
         switch (live_data_mode) {
             case LiveDataMode.BARS:
                 // Bar charts.
@@ -821,6 +845,10 @@ public class Game {
                     float bar_width = bar_half_width * 2;
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
+
+                    float graph_min_x = start_x - bar_half_width - 0.20f;
+                    float graph_max_x = start_x + (count - 1) * spacing_x + bar_half_width + 0.20f;
+                    DrawGraphGrid(graph_min_x, graph_max_x, 0, 2.8f, -1.45f, 1.45f);
 
                     float temp_z     = 1.05f;
                     float humidity_z = 0;
@@ -914,6 +942,10 @@ public class Game {
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
 
+                    DrawGraphGrid(start_x - 0.5f,
+                                  start_x + (count - 1) * spacing_x + 0.5f,
+                                  0.0f, 2.8f, -1.5f, 1.5f);
+
                     glDisable(GL_LIGHTING);
                     glDisable(GL_TEXTURE_2D);
                     glEnable(GL_BLEND);
@@ -978,6 +1010,10 @@ public class Game {
                 if (count > 0) {
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
+
+                    DrawGraphGrid(start_x - 0.5f,
+                                  start_x + (count - 1) * spacing_x + 0.5f,
+                                  0.0f, 2.8f, -1.5f, 1.5f);
 
                     glDisable(GL_LIGHTING);
                     glDisable(GL_TEXTURE_2D);
@@ -1070,6 +1106,7 @@ public class Game {
 
             case LiveDataMode.ATMOSPHERIC_3D:
                 if (count > 0) {
+                    DrawGraphGrid(-2.0f, 2.0f, -2.0f, 2.0f, -2.0f, 2.0f);
                     RenderGraphExplorer(current_data);
                 }
             break;
