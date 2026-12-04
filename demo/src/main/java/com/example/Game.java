@@ -32,6 +32,7 @@ enum LiveDataMode {
     BARS,
     BASIC_CURVE_GRAPH,
     CROSSHATCHED_CURVE,
+    ATMOSPHERIC_3D,
 }
 
 public class Game {
@@ -40,6 +41,7 @@ public class Game {
     private ProgramState program_state;
     private LiveDataMode live_data_mode;
     private Font font;
+    private int selected_sample_index;
 
     private int level_width;
     private int level_height;
@@ -89,6 +91,7 @@ public class Game {
         r = new Renderer();
         program_state = ProgramState.LIVE_DATA;
         live_data_mode = LiveDataMode.BARS;
+        selected_sample_index = 0;
 
         font = new Font("C:/windows/fonts/arial.ttf", 128);
 
@@ -550,7 +553,7 @@ public class Game {
         }
     }
 
-    private void UpdateLiveData() {
+    private void UpdateLiveData(List<LiveDataRow> data) {
         camera_target[0] = 0;
         camera_target[1] = 1.5f;
         camera_target[2] = 0;
@@ -563,6 +566,238 @@ public class Game {
         }
         delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
         live_data_mode = LiveDataMode.values()[delta];
+
+        if (window.IsButtonPressed(Button.MOVE_UP)) {
+            selected_sample_index += 1;
+        } else if (window.IsButtonPressed(Button.MOVE_DOWN)) {
+            selected_sample_index -= 1;
+        }
+        selected_sample_index = Math.max(0, Math.min(data.size()-1, selected_sample_index));
+    }
+
+    private static float Clamp01(float value) {
+        return Math.max(0, Math.min(1, value));
+    }
+
+    private static float MapRange(float value, float min, float max) {
+        return min + value * (max - min);
+    }
+
+    private static float Normalize(double value, double min, double max) {
+        if (max <= min) return 0.5f;
+        float result = (float)((value-min)/(max-min));
+        return Clamp01(result);
+    }
+
+    private static float MapToWorld(float normalized) {
+        return -2.0f + Clamp01(normalized) * 4.0f;
+    }
+
+    private static final double TEMP_MIN = -20;
+    private static final double TEMP_MAX = 50;
+    private static final double HUMIDITY_MIN = 0;
+    private static final double HUMIDITY_MAX = 100;
+    private static final double PRESSURE_MIN = 900;
+    private static final double PRESSURE_MAX = 1100;
+
+    private void DrawExplorerGrid() {
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glLineWidth(1.0f);
+        glColor4f(0.55f, 0.68f, 0.75f, 0.28f);
+
+        glBegin(GL_LINES);
+        // Floor plane (Y = -2).
+        for (int i = 0; i <= 8; i++) {
+            float p = -2.0f + i * 0.5f;
+            glVertex3f(p, -2.0f, -2.0f);
+            glVertex3f(p, -2.0f,  2.0f);
+            glVertex3f(-2.0f, -2.0f, p);
+            glVertex3f( 2.0f, -2.0f, p);
+        }
+
+        // Back wall (Z = -2).
+        for (int i = 0; i <= 8; i++) {
+            float p = -2.0f + i * 0.5f;
+            glVertex3f(p, -2.0f, -2.0f);
+            glVertex3f(p,  2.0f, -2.0f);
+            glVertex3f(-2.0f, p, -2.0f);
+            glVertex3f( 2.0f, p, -2.0f);
+        }
+        glEnd();
+
+        // Stronger axis lines.
+        glLineWidth(2.0f);
+        glBegin(GL_LINES);
+        glColor4f(0.95f, 0.38f, 0.22f, 0.95f); // Temperature / X.
+        glVertex3f(-2.0f, -2.0f,  2.0f);
+        glVertex3f( 2.0f, -2.0f,  2.0f);
+
+        glColor4f(0.20f, 0.85f, 0.55f, 0.95f); // Humidity / Y.
+        glVertex3f(-2.0f, -2.0f,  2.0f);
+        glVertex3f(-2.0f,  2.0f,  2.0f);
+
+        glColor4f(0.30f, 0.60f, 1.0f, 0.95f); // Pressure / Z.
+        glVertex3f(-2.0f, -2.0f, -2.0f);
+        glVertex3f(-2.0f, -2.0f,  2.0f);
+        glEnd();
+        glLineWidth(1.0f);
+    }
+
+    private void DrawExplorerLabels(List<LiveDataRow> data, int selected_local_index) {
+        glEnable(GL_TEXTURE_2D);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_DEPTH_TEST);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        String[] axis_labels = {"Temperature (C)", "Humidity (%)", "Pressure (hPa)"};
+        float[][] positions = {
+            {0.55f, -2.25f, 2.0f},
+            {-2.0f, 2.25f, 2.0f},
+            {-2.0f, -2.25f, 0.0f}
+        };
+
+        for (int i = 0; i < axis_labels.length; i++) {
+            String label = axis_labels[i];
+            float width = font.PrepareText3D(label, 0.22f);
+            glPushMatrix();
+            glTranslatef(positions[i][0] - width*0.5f, positions[i][1], positions[i][2]);
+            font.DrawPreparedQuads(1, 1, 1, 1);
+            glPopMatrix();
+        }
+
+        // Label only the newest sample to keep the scene readable.
+        LiveDataRow latest = data.get(data.size() - 1);
+        String latestLabel = String.format("Latest  T %.1f C   H %.1f%%   P %.1f hPa   ID %d",
+                                           latest.temp, latest.humidity, latest.pressure, latest.id);
+        float latestWidth = font.PrepareText3D(latestLabel, 0.24f);
+        glPushMatrix();
+        glTranslatef(-latestWidth * 0.5f, 2.30f, 0.0f);
+        font.DrawPreparedQuads(1.0f, 1.0f, 1.0f, 1.0f);
+        glPopMatrix();
+
+        if (selected_local_index >= 0 && selected_local_index < data.size()) {
+            LiveDataRow selected = data.get(selected_local_index);
+            String selectedLabel = String.format(
+                "Selected  T %.1f C   H %.1f%%   P %.1f hPa   ID %d",
+                selected.temp, selected.humidity, selected.pressure, selected.id
+            );
+            float selectedWidth = font.PrepareText3D(selectedLabel, 0.22f);
+            glPushMatrix();
+            glTranslatef(-selectedWidth * 0.5f, 2.02f, 0.0f);
+            font.DrawPreparedQuads(0.95f, 0.95f, 0.75f, 1.0f);
+            glPopMatrix();
+        }
+
+        glDisable(GL_BLEND);
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_LIGHTING);
+    }
+
+    private void RenderGraphExplorer(List<LiveDataRow> all_data) {
+        // Bound rendering cost and keep the most recent observations visible.
+        final int maxVisible = 128;
+        int first = Math.max(0, all_data.size() - maxVisible);
+        List<LiveDataRow> data = all_data.subList(first, all_data.size());
+        int count = data.size();
+
+        float[] xs = new float[count];
+        float[] ys = new float[count];
+        float[] zs = new float[count];
+
+        for (int i = 0; i < count; i++) {
+            LiveDataRow row = data.get(i);
+            xs[i] = MapToWorld(Normalize(row.temp, TEMP_MIN, TEMP_MAX));
+            ys[i] = MapToWorld(Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX));
+            zs[i] = MapToWorld(Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX));
+        }
+
+        DrawExplorerGrid();
+
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        glLineWidth(1.0f);
+        glColor4f(0.72f, 0.82f, 0.90f, 0.24f);
+        glBegin(GL_LINES);
+        for (int i = 0; i < count; i++) {
+            glVertex3f(xs[i], ys[i], zs[i]);
+            glVertex3f(xs[i], -2.0f, zs[i]);
+        }
+        glEnd();
+
+        // Historical path. Earlier observations are blue; recent ones trend orange.
+        glLineWidth(3.0f);
+        glBegin(GL_LINE_STRIP);
+        for (int i = 0; i < count; i++) {
+            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
+            glColor4f(0.12f + 0.88f * t,
+                      0.48f + 0.28f * (1.0f - t),
+                      1.0f - 0.88f * t,
+                      0.95f);
+            glVertex3f(xs[i], ys[i], zs[i]);
+        }
+        glEnd();
+
+        // Floor footprints use the same chronology gradient.
+        glPointSize(5.0f);
+        glBegin(GL_POINTS);
+        for (int i = 0; i < count; i++) {
+            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
+            glColor4f(0.12f + 0.88f * t,
+                      0.48f + 0.28f * (1.0f - t),
+                      1.0f - 0.88f * t,
+                      0.65f);
+            glVertex3f(xs[i], -1.98f, zs[i]);
+        }
+        glEnd();
+
+        // Main observations. The latest sample is larger and bright yellow.
+        glEnable(GL_POINT_SMOOTH);
+        glPointSize(9.0f);
+        glBegin(GL_POINTS);
+        for (int i = 0; i < count; i++) {
+            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
+            if (i == count - 1) {
+                glColor4f(1.0f, 0.95f, 0.35f, 1.0f);
+            } else {
+                glColor4f(0.12f + 0.88f * t,
+                          0.48f + 0.28f * (1.0f - t),
+                          1.0f - 0.88f * t,
+                          0.95f);
+            }
+            glVertex3f(xs[i], ys[i], zs[i]);
+        }
+        glEnd();
+        glDisable(GL_POINT_SMOOTH);
+
+        // Highlight newest observation with a yellow crosshair.
+        glLineWidth(2.0f);
+        glColor4f(1.0f, 0.95f, 0.35f, 0.95f);
+        glBegin(GL_LINES);
+        float lx = xs[count - 1], ly = ys[count - 1], lz = zs[count - 1];
+        glVertex3f(lx - 0.12f, ly, lz); glVertex3f(lx + 0.12f, ly, lz);
+        glVertex3f(lx, ly - 0.12f, lz); glVertex3f(lx, ly + 0.12f, lz);
+        glVertex3f(lx, ly, lz - 0.12f); glVertex3f(lx, ly, lz + 0.12f);
+        glEnd();
+
+        // Selected historical observation gets a larger white marker.
+        int selected_global = selected_sample_index;
+        int selected_local = selected_global - first;
+        if (selected_local >= 0 && selected_local < count) {
+            glPointSize(17.0f);
+            glColor4f(1.0f, 1.0f, 1.0f, 0.95f);
+            glBegin(GL_POINTS);
+            glVertex3f(xs[selected_local], ys[selected_local], zs[selected_local]);
+            glEnd();
+        }
+
+        glDisable(GL_BLEND);
+        glEnable(GL_LIGHTING);
+        DrawExplorerLabels(data, selected_local);
     }
 
     private void RenderLiveData(AtomicReference<List<LiveDataRow>> latest_data) {
@@ -571,6 +806,13 @@ public class Game {
         
         List<LiveDataRow> current_data = latest_data.get();
         int count = current_data.size();
+        if (count <= 0) {
+            glDisable(GL_LIGHTING);
+            glEnable(GL_TEXTURE_2D);
+            font.DrawText3D("Waiting for data...", 0.75f, 1,1,1,1);
+            glEnable(GL_LIGHTING);
+            return;
+        }
         switch (live_data_mode) {
             case LiveDataMode.BARS:
                 // Bar charts.
@@ -825,6 +1067,12 @@ public class Game {
                     glEnable(GL_LIGHTING);
                 }
             break;
+
+            case LiveDataMode.ATMOSPHERIC_3D:
+                if (count > 0) {
+                    RenderGraphExplorer(current_data);
+                }
+            break;
         }
     }
 
@@ -976,7 +1224,7 @@ public class Game {
             if (program_state == ProgramState.GAME) {
                 UpdateGame(dt);
             } else if (program_state == ProgramState.LIVE_DATA) {
-                UpdateLiveData();
+                UpdateLiveData(latest_data.get());
             }
 
             // Update particles.
