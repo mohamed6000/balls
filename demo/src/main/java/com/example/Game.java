@@ -580,11 +580,13 @@ public class Game {
                     float spacing_x = 1.4f;
                     float start_x = -((count - 1) * spacing_x) * 0.5f;
 
-                    float temp_z     = 0;
-                    float humidity_z = -1.15f;
+                    float temp_z     = 1.05f;
+                    float humidity_z = 0;
+                    float pressure_z = -1.05f;
 
                     float temp_color[] = {0.95f, 0.32f, 0.12f};
                     float humidity_color[] = {0.15f, 0.55f, 0.95f};
+                    float pressure_color[] = {0.62f, 0.32f, 0.92f};
                     
                     // Draw bars.
                     glDisable(GL_TEXTURE_2D);
@@ -608,6 +610,16 @@ public class Game {
                         glTranslatef(x, humidity_height * 0.5f, humidity_z);
                         glScalef(1, humidity_y_scale, 1);
                         r.DrawCube(0,0,0, bar_half_width, humidity_color[0],humidity_color[1],humidity_color[2],1);
+                        glPopMatrix();
+
+                        // Pressure height (normalized around 900-1050).
+                        float pressure_n = Math.max(0, Math.min(1, ((float)row.pressure - 900) / 80.0f));
+                        float pressure_height = Math.max(0.15f, Math.min(2.5f, 0.15f + pressure_n * 2.35f));
+                        float pressure_y_scale = pressure_height / bar_width;
+                        glPushMatrix();
+                        glTranslatef(x, pressure_height*0.5f, pressure_z);
+                        glScalef(1, pressure_y_scale, 1);
+                        r.DrawCube(0,0,0, bar_half_width, pressure_color[0],pressure_color[1],pressure_color[2],1);
                         glPopMatrix();
                     }
 
@@ -638,6 +650,15 @@ public class Game {
                         glTranslatef(x - humidity_w * 0.5f, humidity_height + 0.35f, humidity_z);
                         font.DrawPreparedQuads(1, 1, 1, 1);
                         glPopMatrix();
+
+                        float pressure_n = Math.max(0.0f, Math.min(1.0f, ((float)row.pressure - 900.0f) / 80.0f));
+                        float pressure_height = Math.max(0.15f, Math.min(2.5f, 0.15f + pressure_n * 2.35f));
+                        String pressure_label = String.format("%.0fhPa", row.pressure);
+                        float pressure_w = font.PrepareText3D(pressure_label, 0.28f);
+                        glPushMatrix();
+                        glTranslatef(x - pressure_w * 0.5f, pressure_height + 0.30f, pressure_z);
+                        font.DrawPreparedQuads(1, 1, 1, 1);
+                        glPopMatrix();
                     }
                     glEnable(GL_DEPTH_TEST);
                     glEnable(GL_LIGHTING);
@@ -653,6 +674,8 @@ public class Game {
 
                     glDisable(GL_LIGHTING);
                     glDisable(GL_TEXTURE_2D);
+                    glEnable(GL_BLEND);
+                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
                     // 3D curve connecting across rows.
                     // y=temp, z=humidity.
