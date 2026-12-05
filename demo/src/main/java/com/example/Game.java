@@ -720,7 +720,6 @@ public class Game {
     }
 
     private void RenderGraphExplorer(List<LiveDataRow> all_data) {
-        // Bound rendering cost and keep the most recent observations visible.
         int max_visible = 128;
         int first = Math.max(0, all_data.size() - max_visible);
         List<LiveDataRow> data = all_data.subList(first, all_data.size());
@@ -751,7 +750,8 @@ public class Game {
         }
         glEnd();
 
-        // Historical path. Earlier observations are blue; recent ones trend orange.
+        // Historical path.
+        // Earlier observations are blue; recent ones trend orange.
         glLineWidth(3.0f);
         glBegin(GL_LINE_STRIP);
         for (int i = 0; i < count; i++) {
@@ -795,7 +795,6 @@ public class Game {
             glVertex3f(xs[i], ys[i], zs[i]);
         }
         glEnd();
-        glDisable(GL_POINT_SMOOTH);
 
         // Highlight newest observation with a yellow crosshair.
         glLineWidth(2.0f);
@@ -817,7 +816,7 @@ public class Game {
             glVertex3f(xs[selected_local], ys[selected_local], zs[selected_local]);
             glEnd();
         }
-
+        glDisable(GL_POINT_SMOOTH);
         glDisable(GL_BLEND);
         glEnable(GL_LIGHTING);
         DrawExplorerLabels(data, selected_local);
