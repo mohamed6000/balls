@@ -42,6 +42,7 @@ public class Game {
     private LiveDataMode live_data_mode;
     private Font font;
     private int selected_sample_index;
+    private boolean enable_camera_control;
 
     private int level_width;
     private int level_height;
@@ -183,6 +184,7 @@ public class Game {
             camera_radius_min = 1;
             camera_radius_max = 45;
         }
+        enable_camera_control = false;
     }
 
     private void DrawScene(float red, float g, float b, float a, boolean shadow_pass) {
@@ -1234,9 +1236,9 @@ public class Game {
             last_pointer_x = pointer_x;
             last_pointer_y = pointer_y;
 
-            if ((program_state == ProgramState.GAME) ||
-                (program_state == ProgramState.LIVE_DATA && window.IsButtonDown(Button.RIGHT_POINTER))
-            ) {
+            enable_camera_control = program_state == ProgramState.LIVE_DATA && window.IsButtonDown(Button.RIGHT_POINTER);
+
+            if ((program_state == ProgramState.GAME) || enable_camera_control) {
                 camera_rotation[0] += -delta_y * pointer_sensitivity;
                 camera_rotation[1] += -delta_x * pointer_sensitivity;
                 if (camera_radius > camera_radius_max) camera_radius = camera_radius_max;
