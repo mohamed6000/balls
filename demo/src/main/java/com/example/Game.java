@@ -183,6 +183,13 @@ public class Game {
             camera_angle_max = 89;
             camera_radius_min = 1;
             camera_radius_max = 45;
+
+            player[0] = 0;
+            player[1] = 1.5f;
+            player[2] = 0;
+            camera_target[0] = player[0];
+            camera_target[1] = player[1];
+            camera_target[2] = player[2];
         }
         enable_camera_control = false;
     }
@@ -570,26 +577,63 @@ public class Game {
         }
     }
 
-    private void UpdateLiveData(List<LiveDataRow> data) {
-        camera_target[0] = 0;
-        camera_target[1] = 1.5f;
-        camera_target[2] = 0;
+    private void UpdateLiveData(List<LiveDataRow> data, float dt) {
+        if (enable_camera_control) {
+            float input_vector[] = {0, 0, 0};
+            // Determine the movement vector.
+            if (window.IsButtonDown(Button.MOVE_UP)) {
+                input_vector[2] = -1;
+            }
+            if (window.IsButtonDown(Button.MOVE_DOWN)) {
+                input_vector[2] = 1;
+            }
+            if (window.IsButtonDown(Button.MOVE_LEFT)) {
+                input_vector[0] = -1;
+            }
+            if (window.IsButtonDown(Button.MOVE_RIGHT)) {
+                input_vector[0] = 1;
+            }
+            
+            float input_length = Length3(input_vector);
+            if (input_length != 0) {
+                input_vector[0] /= input_length;
+                input_vector[2] /= input_length;
+            }
 
-        int delta = live_data_mode.ordinal();
-        if (window.IsButtonPressed(Button.MOVE_LEFT)) {
-            delta -= 1;
-        } else if (window.IsButtonPressed(Button.MOVE_RIGHT)) {
-            delta += 1;
-        }
-        delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
-        live_data_mode = LiveDataMode.values()[delta];
+            camera_target[0] = player[0];
+            camera_target[1] = player[1];
+            camera_target[2] = player[2];
 
-        if (window.IsButtonPressed(Button.MOVE_UP)) {
-            selected_sample_index += 1;
-        } else if (window.IsButtonPressed(Button.MOVE_DOWN)) {
-            selected_sample_index -= 1;
+            // Apply acceleration to velocity.
+            player_velocity[0] += input_vector[0] * player_speed * dt;
+            player_velocity[2] += input_vector[2] * player_speed * dt;
+
+            // Apply friction to velocity.
+            player_velocity[0] *= (float)Math.pow(player_friction, dt);
+            player_velocity[2] *= (float)Math.pow(player_friction, dt);
+
+            float delta_px = player_velocity[0] * dt;
+            float delta_pz = player_velocity[2] * dt;
+
+            player[0] += delta_px;
+            player[2] += delta_pz;
+        } else {
+            int delta = live_data_mode.ordinal();
+            if (window.IsButtonPressed(Button.MOVE_LEFT)) {
+                delta -= 1;
+            } else if (window.IsButtonPressed(Button.MOVE_RIGHT)) {
+                delta += 1;
+            }
+            delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
+            live_data_mode = LiveDataMode.values()[delta];
+
+            if (window.IsButtonPressed(Button.MOVE_UP)) {
+                selected_sample_index += 1;
+            } else if (window.IsButtonPressed(Button.MOVE_DOWN)) {
+                selected_sample_index -= 1;
+            }
+            selected_sample_index = Math.max(0, Math.min(data.size()-1, selected_sample_index));
         }
-        selected_sample_index = Math.max(0, Math.min(data.size()-1, selected_sample_index));
     }
 
     private static float Clamp01(float value) {
@@ -1277,7 +1321,7 @@ public class Game {
             if (program_state == ProgramState.GAME) {
                 UpdateGame(dt);
             } else if (program_state == ProgramState.LIVE_DATA) {
-                UpdateLiveData(latest_data.get());
+                UpdateLiveData(latest_data.get(), dt);
             }
 
             // Update particles.
