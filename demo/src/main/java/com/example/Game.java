@@ -65,6 +65,8 @@ public class Game {
     private float camera_right[];
     private float camera_up[];
     private float camera_target[];
+    private float camera_angle_min;
+    private float camera_angle_max;
 
     private float player[];
     private float player_velocity[];
@@ -168,6 +170,13 @@ public class Game {
         goal[2]   = level.GetGoalZ();
 
         camera_target = new float[]{0,0,0};
+        if (program_state == ProgramState.GAME) {
+            camera_angle_min = -80;
+            camera_angle_max = 80;
+        } else {
+            camera_angle_min = -89;
+            camera_angle_max = 89;
+        }
     }
 
     private void DrawScene(float red, float g, float b, float a, boolean shadow_pass) {
@@ -1229,8 +1238,8 @@ public class Game {
             }
             
             camera_radius += -pointer_scroll;
-            if (camera_rotation[0] < -89.0f) camera_rotation[0] = -89.0f;
-            if (camera_rotation[0] >  89.0f) camera_rotation[0] =  89.0f;
+            if (camera_rotation[0] < camera_angle_min) camera_rotation[0] = camera_angle_min;
+            if (camera_rotation[0] > camera_angle_max) camera_rotation[0] = camera_angle_max;
 
             // Get camera forward and right vectors.
             float yaw  = (float)Math.toRadians(camera_rotation[1]);
