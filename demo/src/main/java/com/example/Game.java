@@ -67,6 +67,8 @@ public class Game {
     private float camera_target[];
     private float camera_angle_min;
     private float camera_angle_max;
+    private float camera_radius_min;
+    private float camera_radius_max;
 
     private float player[];
     private float player_velocity[];
@@ -173,9 +175,13 @@ public class Game {
         if (program_state == ProgramState.GAME) {
             camera_angle_min = -80;
             camera_angle_max = 80;
+            camera_radius_min = 3;
+            camera_radius_max = 18;
         } else {
             camera_angle_min = -89;
             camera_angle_max = 89;
+            camera_radius_min = 1;
+            camera_radius_max = 45;
         }
     }
 
@@ -1233,8 +1239,8 @@ public class Game {
             ) {
                 camera_rotation[0] += -delta_y * pointer_sensitivity;
                 camera_rotation[1] += -delta_x * pointer_sensitivity;
-                if (camera_radius > 18.0f) camera_radius = 18.0f;
-                if (camera_radius <  3.0f) camera_radius = 3.0f;
+                if (camera_radius > camera_radius_max) camera_radius = camera_radius_max;
+                if (camera_radius < camera_radius_min) camera_radius = camera_radius_min;
             }
             
             camera_radius += -pointer_scroll;
