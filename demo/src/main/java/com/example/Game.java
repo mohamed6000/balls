@@ -38,6 +38,7 @@ enum LiveDataMode {
 public class Game {
     private Window window;
     private Renderer r;
+    private BloomPass bloom;
     private ProgramState program_state;
     private LiveDataMode live_data_mode;
     private Font font;
@@ -94,6 +95,7 @@ public class Game {
     public Game() throws Exception {
         window = new Window(640, 480, "Balls");
         r = new Renderer();
+        bloom = new BloomPass(640, 480);
         program_state = ProgramState.LIVE_DATA;
         live_data_mode = LiveDataMode.BARS;
         selected_sample_index = 0;
@@ -759,7 +761,7 @@ public class Game {
         float latestWidth = font.PrepareText3D(latestLabel, 0.24f);
         glPushMatrix();
         glTranslatef(-latestWidth * 0.5f, 2.30f, 2.0f);
-        font.DrawPreparedQuads(1.0f, 1.0f, 1.0f, 1.0f);
+        font.DrawPreparedQuads(1,1,1,1);
         glPopMatrix();
 
         if (selected_local_index >= 0 && selected_local_index < data.size()) {
@@ -1328,11 +1330,13 @@ public class Game {
             emitter.Update(dt);
 
             // Render.
-            glViewport(0, 0, render_target_width, render_target_height);
+            bloom.BeginPass(render_target_width, render_target_height);
+            // glViewport(0, 0, render_target_width, render_target_height);
             glClearColor(background_color[0], background_color[1], background_color[2], background_color[3]);
             glClearDepth(1.0f);
-            glClearStencil(0);
-            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+            // glClearStencil(0);
+            // glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
             
             // Perspective view.
             glMatrixMode(GL_PROJECTION);
@@ -1355,6 +1359,8 @@ public class Game {
 
             // Draw Particles.
             emitter.Draw(camera_rotation, tex_particle);
+
+            bloom.EndPass();
 
 
             // Orthographic Projection.
