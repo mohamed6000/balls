@@ -77,6 +77,23 @@ public class BloomPass {
         Resize(initial_width, initial_height);
     }
 
+    public void Release() {
+        if (scene_fbo != 0) glDeleteFramebuffers(scene_fbo);
+        if (bright_fbo != 0) glDeleteFramebuffers(bright_fbo);
+        if (blur_fbo[0] != 0) glDeleteFramebuffers(blur_fbo[0]);
+        if (blur_fbo[1] != 0) glDeleteFramebuffers(blur_fbo[1]);
+
+        if (scene_texture != 0)   glDeleteTextures(scene_texture);
+        if (bright_texture != 0)  glDeleteTextures(bright_texture);
+        if (blur_texture[0] != 0) glDeleteTextures(blur_texture[0]);
+        if (blur_texture[1] != 0) glDeleteTextures(blur_texture[1]);
+        if (scene_depth != 0)     glDeleteTextures(scene_depth);
+
+        if (bright_program != 0) glDeleteProgram(bright_program);
+        if (blur_program != 0) glDeleteProgram(blur_program);
+        if (composite_program != 0) glDeleteProgram(composite_program);
+    }
+
     private void CheckFramebuffer(String name) {
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (status != GL_FRAMEBUFFER_COMPLETE) {

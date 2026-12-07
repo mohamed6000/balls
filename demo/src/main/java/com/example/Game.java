@@ -1386,6 +1386,7 @@ public class Game {
             window.UpdateEvents();
         }
 
+        bloom.Release();
         // Cleanup.
         window.Terminate();
     }
