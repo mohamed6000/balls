@@ -108,7 +108,7 @@ public class BloomPass {
         CheckFramebuffer("bloom");
         return fbo;
     }
-
+    
     private int CreateTexture(int w, int h) {
         int texture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, texture);
@@ -119,7 +119,18 @@ public class BloomPass {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
         return texture;
     }
-
+    
+    private int CreateTextureHDR(int w, int h) {
+        int texture = glGenTextures();
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, 0);
+        return texture;
+    }
+    
     private void Resize(int new_width, int new_height) {
         scene_width  = new_width;
         scene_height = new_height;
