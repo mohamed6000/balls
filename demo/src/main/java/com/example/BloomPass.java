@@ -20,6 +20,8 @@ public class BloomPass {
     private int blur_program;
     private int composite_program;
 
+    private float bloom_strength;
+
     private static final String VERTEX_SHADER = 
         "#version 120\n" +
         "void main() {\n" + 
@@ -74,6 +76,7 @@ public class BloomPass {
         bright_program    = CreateProgram(VERTEX_SHADER, BRIGHT_FRAGMENT);
         blur_program      = CreateProgram(VERTEX_SHADER, BLUR_FRAGMENT);
         composite_program = CreateProgram(VERTEX_SHADER, COMPOSITE_FRAGMENT);
+        bloom_strength = 1.25f;
         Resize(initial_width, initial_height);
     }
 
@@ -92,6 +95,10 @@ public class BloomPass {
         if (bright_program != 0) glDeleteProgram(bright_program);
         if (blur_program != 0) glDeleteProgram(blur_program);
         if (composite_program != 0) glDeleteProgram(composite_program);
+    }
+
+    public void SetBloomStrength(float value) {
+        bloom_strength = Math.max(0, value);
     }
 
     private void CheckFramebuffer(String name) {
@@ -283,7 +290,7 @@ public class BloomPass {
         glBindTexture(GL_TEXTURE_2D, blur_texture[1]);
         glUniform1i(glGetUniformLocation(composite_program, "scene_texture"), 0);
         glUniform1i(glGetUniformLocation(composite_program, "bloom_texture"), 1);
-        glUniform1f(glGetUniformLocation(composite_program, "bloom_strength"), 1.25f);
+        glUniform1f(glGetUniformLocation(composite_program, "bloom_strength"), bloom_strength);
         DrawFullscreenQuad();
 
         glUseProgram(0);
