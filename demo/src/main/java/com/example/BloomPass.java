@@ -108,11 +108,11 @@ public class BloomPass {
         }
     }
 
-    private int CreateRenderTarget(int texture) {
+    private int CreateRenderTarget(int texture, String name) {
         int fbo = glGenFramebuffers();
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
-        CheckFramebuffer("bloom");
+        CheckFramebuffer(name);
         return fbo;
     }
     
@@ -169,13 +169,13 @@ public class BloomPass {
 
         // Half-resolution bright and blur targets.
         bright_texture = CreateTexture(bloom_width, bloom_height);
-        bright_fbo = CreateRenderTarget(bright_texture);
+        bright_fbo = CreateRenderTarget(bright_texture, "Bright Extraction");
 
         blur_texture[0] = CreateTexture(bloom_width, bloom_height);
-        blur_fbo[0] = CreateRenderTarget(blur_texture[0]);
+        blur_fbo[0] = CreateRenderTarget(blur_texture[0], "Horizontal Blur");
 
         blur_texture[1] = CreateTexture(bloom_width, bloom_height);
-        blur_fbo[1] = CreateRenderTarget(blur_texture[1]);
+        blur_fbo[1] = CreateRenderTarget(blur_texture[1], "Vertical Blur");
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glBindRenderbuffer(GL_FRAMEBUFFER, 0);
