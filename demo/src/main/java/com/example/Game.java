@@ -638,20 +638,6 @@ public class Game {
         }
     }
 
-    private static float Clamp01(float value) {
-        return Math.max(0, Math.min(1, value));
-    }
-
-    private static float Normalize(double value, double min, double max) {
-        if (max <= min) return 0.5f;
-        float result = (float)((value-min)/(max-min));
-        return Clamp01(result);
-    }
-
-    private static float MapToWorld(float normalized) {
-        return -2.0f + Clamp01(normalized) * 4.0f;
-    }
-
     private static final double TEMP_MIN = -20;
     private static final double TEMP_MAX = 50;
     private static final double HUMIDITY_MIN = 0;

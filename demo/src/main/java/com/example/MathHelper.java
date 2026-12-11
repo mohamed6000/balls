@@ -105,4 +105,18 @@ public class MathHelper {
     public static float Distance(float[] p0, float[] p1) {
         return (float)Math.sqrt(DistanceSquared(p0, p1));
     }
+
+    public static float Clamp01(float value) {
+        return Math.max(0, Math.min(1, value));
+    }
+
+    public static float Normalize(double value, double min, double max) {
+        if (max <= min) return 0.5f;
+        float result = (float)((value-min)/(max-min));
+        return Clamp01(result);
+    }
+
+    public static float MapToWorld(float normalized) {
+        return -2.0f + Clamp01(normalized) * 4.0f;
+    }
 }
