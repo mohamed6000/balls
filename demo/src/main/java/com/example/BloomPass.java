@@ -21,6 +21,7 @@ public class BloomPass {
     private int composite_program;
 
     private float bloom_strength;
+    private float bright_threshold;
 
     private static final String VERTEX_SHADER = 
         "#version 120\n" +
@@ -32,6 +33,7 @@ public class BloomPass {
     private static final String BRIGHT_FRAGMENT = 
         "#version 120\n" +
         "uniform sampler2D scene_texture;\n" +
+        "uniform float bright_threshold;\n" +
         "void main() {\n" +
         "   vec3 c = texture2D(scene_texture, gl_TexCoord[0].xy).rgb;\n" +
         "   float hi = max(max(c.r, c.g), c.b);\n" +
@@ -77,6 +79,7 @@ public class BloomPass {
         blur_program      = CreateProgram(VERTEX_SHADER, BLUR_FRAGMENT);
         composite_program = CreateProgram(VERTEX_SHADER, COMPOSITE_FRAGMENT);
         bloom_strength = 1.25f;
+        bright_threshold = 1.0f;
         Resize(initial_width, initial_height);
     }
 
@@ -99,6 +102,10 @@ public class BloomPass {
 
     public void SetBloomStrength(float value) {
         bloom_strength = Math.max(0, value);
+    }
+
+    public void SetBrightThreshold(float value) {
+        bright_threshold = Math.max(0, value);
     }
 
     private void CheckFramebuffer(String name) {
@@ -144,16 +151,16 @@ public class BloomPass {
         bloom_width  = Math.max(1, scene_width/2);
         bloom_height = Math.max(1, scene_height/2);
 
-        if (scene_fbo != 0) glDeleteFramebuffers(scene_fbo);
-        if (bright_fbo != 0) glDeleteFramebuffers(bright_fbo);
+        if (scene_fbo   != 0) glDeleteFramebuffers(scene_fbo);
+        if (bright_fbo  != 0) glDeleteFramebuffers(bright_fbo);
         if (blur_fbo[0] != 0) glDeleteFramebuffers(blur_fbo[0]);
         if (blur_fbo[1] != 0) glDeleteFramebuffers(blur_fbo[1]);
 
-        if (scene_texture != 0)   glDeleteTextures(scene_texture);
-        if (bright_texture != 0)  glDeleteTextures(bright_texture);
+        if (scene_texture   != 0) glDeleteTextures(scene_texture);
+        if (bright_texture  != 0) glDeleteTextures(bright_texture);
         if (blur_texture[0] != 0) glDeleteTextures(blur_texture[0]);
         if (blur_texture[1] != 0) glDeleteTextures(blur_texture[1]);
-        if (scene_depth != 0)     glDeleteTextures(scene_depth);
+        if (scene_depth     != 0) glDeleteTextures(scene_depth);
 
         // Full-resolution scene color target.
         scene_texture = CreateTexture(scene_width, scene_height);
@@ -258,6 +265,7 @@ public class BloomPass {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scene_texture);
         glUniform1i(glGetUniformLocation(bright_program, "scene_texture"), 0);
+        glUniform1f(glGetUniformLocation(bright_program, "bright_threshold"), bright_threshold);
         DrawFullscreenQuad();
 
         // Horizontal blur.
