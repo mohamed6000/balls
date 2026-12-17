@@ -36,13 +36,8 @@ public class BloomPass {
         "uniform float bright_threshold;\n" +
         "void main() {\n" +
         "   vec3 c = texture2D(scene_texture, gl_TexCoord[0].xy).rgb;\n" +
-        "   float hi = max(max(c.r, c.g), c.b);\n" +
-        "   float lo = min(min(c.r, c.g), c.b);\n" +
-        "   float saturation = hi-lo;\n" +
-        "   float luminance = dot(c, vec3(0.2126, 0.7152, 0.0722));\n" +
-        "   float colored_glow = smoothstep(0.22, 0.55, saturation) * smoothstep(0.18, 0.62, luminance);\n" +        
-        "   float white_glow = smoothstep(0.7, 0.96, luminance) * (1.0 - smoothstep(0.05, 0.22, saturation));\n" +        
-        "   float contribution = max(colored_glow, white_glow);\n" +
+        "   float peak = max(c.r, max(c.g, c.b));\n" +
+        "   float contribution = max(0, peak-bright_threshold) / max(0.0001, peak);\n" +
         "   gl_FragColor = vec4(c * contribution, 1.0);\n" +
         "}\n";
 
@@ -163,7 +158,7 @@ public class BloomPass {
         if (scene_depth     != 0) glDeleteTextures(scene_depth);
 
         // Full-resolution scene color target.
-        scene_texture = CreateTexture(scene_width, scene_height);
+        scene_texture = CreateTextureHDR(scene_width, scene_height);
         scene_fbo = glGenFramebuffers();
         glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, scene_texture, 0);
@@ -175,18 +170,19 @@ public class BloomPass {
         CheckFramebuffer("scene");
 
         // Half-resolution bright and blur targets.
-        bright_texture = CreateTexture(bloom_width, bloom_height);
+        bright_texture = CreateTextureHDR(bloom_width, bloom_height);
         bright_fbo = CreateRenderTarget(bright_texture, "Bright Extraction");
 
-        blur_texture[0] = CreateTexture(bloom_width, bloom_height);
+        blur_texture[0] = CreateTextureHDR(bloom_width, bloom_height);
         blur_fbo[0] = CreateRenderTarget(blur_texture[0], "Horizontal Blur");
 
-        blur_texture[1] = CreateTexture(bloom_width, bloom_height);
+        blur_texture[1] = CreateTextureHDR(bloom_width, bloom_height);
         blur_fbo[1] = CreateRenderTarget(blur_texture[1], "Vertical Blur");
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glBindRenderbuffer(GL_FRAMEBUFFER, 0);
         glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, 0);
     }
 
     private int CreateProgram(String vertex_source, String fragment_source) {
@@ -231,6 +227,9 @@ public class BloomPass {
         glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
         glViewport(0,0,scene_width,scene_height);
         glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        // Disable color clamping for legacy gl.
+        glClampColor(GL_CLAMP_VERTEX_COLOR, GL_FALSE);
+        glClampColor(GL_CLAMP_FRAGMENT_COLOR, GL_FALSE);
     }
 
     private void DrawFullscreenQuad() {
@@ -252,15 +251,16 @@ public class BloomPass {
     }
 
     public void EndPass() {
-        // Bright extraction into a half-resolution target.
-        glBindFramebuffer(GL_FRAMEBUFFER, bright_fbo);
-        glViewport(0,0,bloom_width,bloom_height);
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_LIGHTING);
         glDisable(GL_BLEND);
         glDisable(GL_TEXTURE_2D);
         glColor4f(1,1,1,1);
 
+        // Bright extraction into a half-resolution target.
+        glBindFramebuffer(GL_FRAMEBUFFER, bright_fbo);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(bright_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scene_texture);
@@ -270,6 +270,7 @@ public class BloomPass {
 
         // Horizontal blur.
         glBindFramebuffer(GL_FRAMEBUFFER, blur_fbo[0]);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
         glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
@@ -277,9 +278,10 @@ public class BloomPass {
         glUniform1f(glGetUniformLocation(blur_program, "source_texture"), 0);
         glUniform2f(glGetUniformLocation(blur_program, "texel_step"), 1.0f / bloom_width, 0);
         DrawFullscreenQuad();
-
+        
         // Vertical blur.
         glBindFramebuffer(GL_FRAMEBUFFER, blur_fbo[1]);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
         glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
