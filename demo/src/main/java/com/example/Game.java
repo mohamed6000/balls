@@ -690,17 +690,17 @@ public class Game {
         glBegin(GL_LINES);
 
         // X axis.
-        glColor4f(0.98f, 0.40f, 0.24f, 1.0f);
+        glColor4f(2.98f, 0.40f, 0.24f, 1.0f);
         glVertex3f(min_x, min_y, min_z);
         glVertex3f(max_x, min_y, min_z);
 
         // Y axis.
-        glColor4f(0.22f, 0.88f, 0.55f, 1.0f);
+        glColor4f(0.22f, 2.88f, 0.55f, 1.0f);
         glVertex3f(min_x, min_y, min_z);
         glVertex3f(min_x, max_y, min_z);
 
         // Z axis.
-        glColor4f(0.32f, 0.62f, 1.0f, 1.0f);
+        glColor4f(0.32f, 0.62f, 2.8f, 1.0f);
         glVertex3f(min_x, min_y, min_z);
         glVertex3f(min_x, min_y, max_z);
 
@@ -880,7 +880,8 @@ public class Game {
         if (count <= 0) {
             glDisable(GL_LIGHTING);
             glEnable(GL_TEXTURE_2D);
-            font.DrawText3D("Waiting for data...", 0.75f, 1,1,1,1);
+            float k = 2.0f;
+            font.DrawText3D("Waiting for data...", 0.75f, k,k,k,k);
             glEnable(GL_LIGHTING);
             return;
         }
