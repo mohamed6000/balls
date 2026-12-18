@@ -195,7 +195,7 @@ public class Game {
             camera_angle_max = 89;
             camera_radius_min = 1;
             camera_radius_max = 45;
-            camera_radius = 3;
+            camera_radius = 3.2f;
 
             player[0] = 0;
             player[1] = 1.5f;
@@ -916,9 +916,7 @@ public class Game {
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-                float ratio = (float)render_target_width / (float)render_target_height;
-
-                glColor4f(0.018f, 0.03f, 0.052f, 1);
+                glColor4f(0.025f, 0.045f, 0.075f, 1);
                 glBegin(GL_QUADS);
                 glVertex3f(-4.8f, -1.65f, -0.1f);
                 glVertex3f( 4.8f, -1.65f, -0.1f);
@@ -926,7 +924,7 @@ public class Game {
                 glVertex3f(-4.8f,  4.25f, -0.1f);
                 glEnd();
 
-                glColor4f(0.035f, 0.075f, 0.115f, 1);
+                glColor4f(0.065f, 0.125f, 0.19f, 1);
                 glBegin(GL_QUADS);
                 glVertex3f(-4.8f, 3.45f, -0.04f);
                 glVertex3f( 4.8f, 3.45f, -0.04f);
@@ -967,7 +965,7 @@ public class Game {
                 for (int index = 0; index < 3; index++) {
                     glDisable(GL_TEXTURE_2D);
 
-                    glColor4f(0.045f, 0.17f, 0.18f, 1);
+                    glColor4f(0.075f, 0.145f, 0.205f, 1);
                     glBegin(GL_QUADS);
                     glVertex3f(card_left[index],  2.02f, -0.01f);
                     glVertex3f(card_right[index], 2.02f, -0.01f);
@@ -1005,7 +1003,7 @@ public class Game {
                 }
 
                 glDisable(GL_TEXTURE_2D);
-                glColor4f(0.03f, 0.05f, 0.08f, 1);
+                glColor4f(0.055f, 0.095f, 0.15f, 1);
                 glBegin(GL_QUADS);
                 glVertex3f(-4.45f, -1.32f, -0.01f);
                 glVertex3f( 4.34f, -1.32f, -0.01f);
@@ -1033,7 +1031,7 @@ public class Game {
                 float plot_bottom = -0.78f, plot_top = 1.12f;
                 glDisable(GL_TEXTURE_2D);
                 glLineWidth(1);
-                glColor4f(0.24f, 0.34f, 0.45f, 0.65f);
+                glColor4f(0.34f, 0.46f, 0.6f, 0.55f);
                 glBegin(GL_LINES);
                 for (int index = 0; index <= 4; index++) {
                     float y = plot_bottom + (plot_top - plot_bottom) * index / 4.0f;
@@ -1445,7 +1443,8 @@ public class Game {
         fetcher_thread.setDaemon(true); // Do not prevent the JVM from exiting when main program finishes.
         fetcher_thread.start(); // Start fetching in the background.
 
-        float[] background_color = {0.35f, 0.42f, 0.48f, 1};
+        // float[] background_color = {0.35f, 0.42f, 0.48f, 1};
+        float[] background_color = {0.018f, 0.03f, 0.052f, 1};
 
         double last_pointer_x = 0, last_pointer_y = 0;
         float pointer_sensitivity = 0.1f;
