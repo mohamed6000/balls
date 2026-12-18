@@ -20,6 +20,10 @@ import java.util.regex.Pattern;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 import static com.example.MathHelper.*;
 
@@ -357,19 +361,22 @@ public class Game {
 
     public static final class LiveDataRow {
         public final long id;
+        public final Instant created_at;
         public final double temp;
         public final double humidity;
         public final double pressure;
 
-        public LiveDataRow(long id, double temp, double humidity, double pressure) {
-            this.id       = id;
-            this.temp     = temp;
-            this.humidity = humidity;
-            this.pressure = pressure;
+        public LiveDataRow(long id, Instant created_at, double temp, double humidity, double pressure) {
+            this.id         = id;
+            this.created_at = created_at;
+            this.temp       = temp;
+            this.humidity   = humidity;
+            this.pressure   = pressure;
         }
     }
 
     private static final Pattern OBJECT_PATTERN = Pattern.compile("\\{[^{}]*\\}");
+    private static final Pattern CREATED_AT_PATTERN = Pattern.compile("\"created_at\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern ID_PATTERN = Pattern.compile("\"id\"\\s*:\\s*(-?\\d+)");
     private static final Pattern TEMP_PATTERN = Pattern.compile("\"temp\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern HUMIDITY_PATTERN = Pattern.compile("\"humidity\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)");
@@ -382,17 +389,20 @@ public class Game {
         while (object_matcher.find()) {
             String obj = object_matcher.group();
             Matcher id_matcher = ID_PATTERN.matcher(obj);
+            Matcher created_at_matcher = CREATED_AT_PATTERN.matcher(obj);
             Matcher temp_matcher = TEMP_PATTERN.matcher(obj);
             Matcher humidity_matcher = HUMIDITY_PATTERN.matcher(obj);
             Matcher pressure_matcher = PRESSURE_PATTERN.matcher(obj);
 
-            if (id_matcher.find() && temp_matcher.find() && humidity_matcher.find() && 
+            if (id_matcher.find() && created_at_matcher.find() && 
+                temp_matcher.find() && humidity_matcher.find() && 
                 pressure_matcher.find()) {
                 long id = Long.parseLong(id_matcher.group(1));
+                Instant created_at = OffsetDateTime.parse(created_at_matcher.group(1)).toInstant();
                 double temp     = Double.parseDouble(temp_matcher.group(1));
                 double humidity = Double.parseDouble(humidity_matcher.group(1));
                 double pressure = Double.parseDouble(pressure_matcher.group(1));
-                rows.add(new LiveDataRow(id, temp, humidity, pressure));
+                rows.add(new LiveDataRow(id, created_at, temp, humidity, pressure));
             }
         }
         return rows;
@@ -742,24 +752,24 @@ public class Game {
 
         // Label only the newest sample to keep the scene readable.
         LiveDataRow latest = data.get(data.size() - 1);
-        String latestLabel = String.format("Latest  T %.1f C   H %.1f%%   P %.1f hPa   ID %d",
-                                           latest.temp, latest.humidity, latest.pressure, latest.id);
-        float latestWidth = font.PrepareText3D(latestLabel, 0.24f);
+        String timestamp = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").withZone(ZoneId.systemDefault()).format(latest.created_at);
+        String latest_label = String.format("Latest(%d) %s | %.1f C | %.1f%% | %.1f hPa",
+                                           latest.id, timestamp, latest.temp, latest.humidity, latest.pressure);
+        float latest_width = font.PrepareText3D(latest_label, 0.24f);
         glPushMatrix();
-        glTranslatef(-latestWidth * 0.5f, 2.30f, 2.0f);
-        font.DrawPreparedQuads(1,1,1,1);
+        glTranslatef(-latest_width * 0.5f, 2.30f, 2.0f);
+        float k = 1.6f;
+        font.DrawPreparedQuads(k,k,k,k);
         glPopMatrix();
 
         if (selected_local_index >= 0 && selected_local_index < data.size()) {
             LiveDataRow selected = data.get(selected_local_index);
-            String selectedLabel = String.format(
-                "Selected  T %.1f C   H %.1f%%   P %.1f hPa   ID %d",
-                selected.temp, selected.humidity, selected.pressure, selected.id
-            );
-            float selectedWidth = font.PrepareText3D(selectedLabel, 0.22f);
+            String selected_label = String.format("Selected(%d) | %.1f C | %.1f%% | %.1f hPa",
+                                           selected.id, selected.temp, selected.humidity, selected.pressure);
+            float selected_width = font.PrepareText3D(selected_label, 0.22f);
             glPushMatrix();
-            glTranslatef(-selectedWidth * 0.5f, 2.02f, 2.0f);
-            font.DrawPreparedQuads(0.95f, 0.95f, 0.75f, 1.0f);
+            glTranslatef(-selected_width * 0.5f, 2.02f, 2.0f);
+            font.DrawPreparedQuads(1.95f, 1.95f, 0.75f, 1.0f);
             glPopMatrix();
         }
 
@@ -880,7 +890,7 @@ public class Game {
         if (count <= 0) {
             glDisable(GL_LIGHTING);
             glEnable(GL_TEXTURE_2D);
-            float k = 2.0f;
+            float k = 1.6f;
             font.DrawText3D("Waiting for data...", 0.75f, k,k,k,k);
             glEnable(GL_LIGHTING);
             return;
