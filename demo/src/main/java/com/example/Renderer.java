@@ -766,4 +766,41 @@ public class Renderer {
         }
         glEnd();
     }
+
+    public void DrawBlock(float x0, float y0, float z0, 
+                          float x1,  float y1, float z1, 
+                          float red, float green, float blue, float alpha) {
+        glColor4f(red, green, blue, alpha);
+        glBegin(GL_QUADS);
+        glVertex3f(x0,y0,z0);
+        glVertex3f(x1,y0,z0);
+        glVertex3f(x1,y1,z0);
+        glVertex3f(x0,y1,z0);
+
+        glVertex3f(x1,y0,z1);
+        glVertex3f(x0,y0,z1);
+        glVertex3f(x0,y1,z1);
+        glVertex3f(x1,y1,z1);
+
+        glVertex3f(x0,y0,z1);
+        glVertex3f(x1,y0,z1);
+        glVertex3f(x1,y0,z0);
+        glVertex3f(x0,y0,z0);
+
+        glVertex3f(x0,y1,z0);
+        glVertex3f(x1,y1,z0);
+        glVertex3f(x1,y1,z1);
+        glVertex3f(x0,y1,z1);
+
+        glVertex3f(x0,y0,z0);
+        glVertex3f(x0,y1,z0);
+        glVertex3f(x0,y1,z1);
+        glVertex3f(x0,y0,z1);
+
+        glVertex3f(x1,y0,z1);
+        glVertex3f(x1,y1,z1);
+        glVertex3f(x1,y1,z0);
+        glVertex3f(x1,y0,z0);
+        glEnd();
+    }
 }
