@@ -35,9 +35,8 @@ enum ProgramState {
 enum LiveDataMode {
     DASHBOARD,
     BARS,
-    BASIC_CURVE_GRAPH,
-    CROSSHATCHED_CURVE,
-    ATMOSPHERIC_3D,
+    SURFACE,
+    HEATMAP,
 }
 
 public class Game {
@@ -655,237 +654,505 @@ public class Game {
         }
     }
 
-    private static final double TEMP_MIN = -20;
-    private static final double TEMP_MAX = 50;
-    private static final double HUMIDITY_MIN = 0;
-    private static final double HUMIDITY_MAX = 100;
-    private static final double PRESSURE_MIN = 900;
-    private static final double PRESSURE_MAX = 1100;
+    private static final double TEMP_MIN = -20.0;
+    private static final double TEMP_MAX = 50.0;
+    private static final double HUMIDITY_MIN = 0.0;
+    private static final double HUMIDITY_MAX = 100.0;
+    private static final double PRESSURE_MIN = 900.0;
+    private static final double PRESSURE_MAX = 1100.0;
 
-    private void DrawGraphGrid(float min_x, float max_x,
-                               float min_y, float max_y,
-                               float min_z, float max_z) {
-        int divisions = 8;
-        float dx = (max_x-min_x)/divisions;
-        float dy = (max_y-min_y)/divisions;
-        float dz = (max_z-min_z)/divisions;
-
-        glDisable(GL_LIGHTING);
-        glDisable(GL_TEXTURE_2D);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glLineWidth(1.0f);
-
-        glColor4f(0.62f, 0.73f, 0.82f, 0.30f);
-        glBegin(GL_LINES);
-        for (int index = 0; index <= divisions; index++) {
-            float x = min_x + dx * index;
-            float y = min_y + dy * index;
-            float z = min_z + dz * index;
-
-            // Plane XZ.
-            glVertex3f(x,     min_y, min_z);
-            glVertex3f(x,     min_y, max_z);
-            glVertex3f(min_x, min_y, z);
-            glVertex3f(max_x, min_y, z);
-
-            // Plane XY.
-            glVertex3f(x,     min_y, min_z);
-            glVertex3f(x,     max_y, min_z);
-            glVertex3f(min_x, y,     min_z);
-            glVertex3f(max_x, y,     min_z);
-
-            // Plane YZ.
-            glVertex3f(min_x, y,     min_z);
-            glVertex3f(min_x, y,     max_z);
-            glVertex3f(min_x, min_y, z);
-            glVertex3f(min_x, max_y, z);
+    private float GetMetricHeight(LiveDataRow row, int metric) {
+        double value, min, max;
+        float normalized;
+        if (metric == 0) {
+            // Temp.
+            value = row.temp;
+            min = TEMP_MIN;
+            max = TEMP_MAX;
+        } else if (metric == 1) {
+            // Humidity.
+            value = row.humidity;
+            min = HUMIDITY_MIN;
+            max = HUMIDITY_MAX;
+        } else {
+            // Pressure.
+            value = row.pressure;
+            min = PRESSURE_MIN;
+            max = PRESSURE_MAX;
         }
-        glEnd();
-
-        glLineWidth(2.5f);
-        glBegin(GL_LINES);
-
-        // X axis.
-        glColor4f(2.98f, 0.40f, 0.24f, 1.0f);
-        glVertex3f(min_x, min_y, min_z);
-        glVertex3f(max_x, min_y, min_z);
-
-        // Y axis.
-        glColor4f(0.22f, 2.88f, 0.55f, 1.0f);
-        glVertex3f(min_x, min_y, min_z);
-        glVertex3f(min_x, max_y, min_z);
-
-        // Z axis.
-        glColor4f(0.32f, 0.62f, 2.8f, 1.0f);
-        glVertex3f(min_x, min_y, min_z);
-        glVertex3f(min_x, min_y, max_z);
-
-        glEnd();
-
-        glLineWidth(1.0f);
-        glDisable(GL_BLEND);
-        glEnable(GL_TEXTURE_2D);
-        glEnable(GL_LIGHTING);
+        normalized = Normalize(value, min, max);
+        return 0.22f + normalized * 2.45f;
     }
 
-    private void DrawExplorerLabels(List<LiveDataRow> data, int selected_local_index) {
-        glEnable(GL_TEXTURE_2D);
+    private void DrawDashboard(List<LiveDataRow> all_rows) {
         glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_CULL_FACE);
         glDisable(GL_DEPTH_TEST);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        String[] axis_labels = {"Temperature (C)", "Humidity (%)", "Pressure (hPa)"};
-        float[][] positions = {
-            { 2.0f, -2.25f, -2.0f},
-            {-2.0f, 2.25f, -2.0f},
-            {-2.0f, -2.25f, 2.0f}
-        };
-        float[][] colors = {
-            {0.98f, 0.40f, 0.24f},
-            {0.22f, 0.88f, 0.55f},
-            {0.32f, 0.62f, 1.0f},
-        };
+        glColor4f(0.025f, 0.045f, 0.075f, 1);
+        glBegin(GL_QUADS);
+        glVertex3f(-4.8f, -1.65f, -0.1f);
+        glVertex3f( 4.8f, -1.65f, -0.1f);
+        glVertex3f( 4.8f,  4.25f, -0.1f);
+        glVertex3f(-4.8f,  4.25f, -0.1f);
+        glEnd();
 
-        for (int i = 0; i < axis_labels.length; i++) {
-            String label = axis_labels[i];
-            float width = font.PrepareText3D(label, 0.22f);
-            glPushMatrix();
-            glTranslatef(positions[i][0] - width*0.5f, positions[i][1], positions[i][2]);
-            font.DrawPreparedQuads(colors[i][0],colors[i][1],colors[i][2], 1);
-            glPopMatrix();
-        }
+        glColor4f(0.065f, 0.125f, 0.19f, 1);
+        glBegin(GL_QUADS);
+        glVertex3f(-4.8f, 3.45f, -0.04f);
+        glVertex3f( 4.8f, 3.45f, -0.04f);
+        glVertex3f( 4.8f, 4.25f, -0.04f);
+        glVertex3f(-4.8f, 4.25f, -0.04f);
+        glEnd();
 
-        // Label only the newest sample to keep the scene readable.
-        LiveDataRow latest = data.get(data.size() - 1);
-        String timestamp = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").withZone(ZoneId.systemDefault()).format(latest.created_at);
-        String latest_label = String.format("Latest(%d) %s | %.1f C | %.1f%% | %.1f hPa",
-                                           latest.id, timestamp, latest.temp, latest.humidity, latest.pressure);
-        float latest_width = font.PrepareText3D(latest_label, 0.24f);
+        glEnable(GL_TEXTURE_2D);
+        font.PrepareText3D("LIVE SENSOR DASHBOARD", 0.48f);
         glPushMatrix();
-        glTranslatef(-latest_width * 0.5f, 2.30f, 2.0f);
-        float k = 1.6f;
-        font.DrawPreparedQuads(k,k,k,k);
+        glTranslatef(-4.42f, 3.81f, 0.02f);
+        font.DrawPreparedQuads(1.15f, 1.25f, 1.4f, 1);
         glPopMatrix();
 
-        if (selected_local_index >= 0 && selected_local_index < data.size()) {
-            LiveDataRow selected = data.get(selected_local_index);
-            String selected_label = String.format("Selected(%d) | %.1f C | %.1f%% | %.1f hPa",
-                                           selected.id, selected.temp, selected.humidity, selected.pressure);
-            float selected_width = font.PrepareText3D(selected_label, 0.22f);
+        font.PrepareText3D("REAL TIME ENVIRONMENT MONITOR", 0.19f);
+        glPushMatrix();
+        glTranslatef(-4.4f, 3.51f, 0.02f);
+        font.DrawPreparedQuads(0.45f, 0.75f, 0.92f, 1);
+        glPopMatrix();
+
+        int count = all_rows.size();
+        LiveDataRow latest = all_rows.get(count-1);
+        String timestamp = latest.created_at == null ? "TIME UNAVAILABLE" :
+                DateTimeFormatter.ofPattern("dd MMM yyyy  HH:mm:ss").withZone(ZoneId.systemDefault()).format(latest.created_at);
+
+        float card_left[]  = {-4.45f, -1.48f, 1.49f};
+        float card_right[] = {-1.6f, 1.37f, 4.34f};
+        float card_colors[][] = {
+            {1.75f, 0.42f, 0.08f},
+            {0.1f,  1.55f, 1.85f},
+            {1.35f, 0.18f, 1.75f},
+        };
+        String metric_names[] = {"TEMPERATURE", "HUMIDITY", "PRESSURE"};
+        String metric_values[] = {
+            String.format("%.1f", latest.temp),
+            String.format("%.1f", latest.humidity),
+            String.format("%.1f", latest.pressure)
+        };
+        String metric_units[] = {"DEG C", "PERCENT", "hPa"};
+
+        for (int index = 0; index < 3; index++) {
+            glDisable(GL_TEXTURE_2D);
+
+            glColor4f(0.075f, 0.145f, 0.205f, 1);
+            glBegin(GL_QUADS);
+            glVertex3f(card_left[index],  2.02f, -0.01f);
+            glVertex3f(card_right[index], 2.02f, -0.01f);
+            glVertex3f(card_right[index], 3.28f, -0.01f);
+            glVertex3f(card_left[index],  3.28f, -0.01f);
+            glEnd();
+
+            glColor4f(card_colors[index][0], card_colors[index][1], card_colors[index][2], 1);
+            glBegin(GL_QUADS);
+            glVertex3f(card_left[index], 2.02f, 0.015f);
+            glVertex3f(card_left[index] + 0.055f, 2.02f, 0.015f);
+            glVertex3f(card_left[index] + 0.055f, 3.28f, 0.015f);
+            glVertex3f(card_left[index], 3.28f, 0.015f);
+            glEnd();
+
+            glEnable(GL_TEXTURE_2D);
+
+            font.PrepareText3D(metric_names[index], 0.19f);
             glPushMatrix();
-            glTranslatef(-selected_width * 0.5f, 2.02f, 2.0f);
-            font.DrawPreparedQuads(1.95f, 1.95f, 0.75f, 1.0f);
+            glTranslatef(card_left[index] + 0.2f, 2.98f, 0.06f);
+            font.DrawPreparedQuads(0.7f, 0.78f, 0.88f, 1);
+            glPopMatrix();
+
+            font.PrepareText3D(metric_values[index], 0.57f);
+            glPushMatrix();
+            glTranslatef(card_left[index] + 0.2f, 2.36f, 0.06f);
+            font.DrawPreparedQuads(1.35f, 1.4f, 1.5f, 1);
+            glPopMatrix();
+
+            font.PrepareText3D(metric_units[index], 0.17f);
+            glPushMatrix();
+            glTranslatef(card_left[index] + 0.2f, 2.13f, 0.06f);
+            font.DrawPreparedQuads(card_colors[index][0], card_colors[index][1], card_colors[index][2], 1);
             glPopMatrix();
         }
+
+        glDisable(GL_TEXTURE_2D);
+        glColor4f(0.055f, 0.095f, 0.15f, 1);
+        glBegin(GL_QUADS);
+        glVertex3f(-4.45f, -1.32f, -0.01f);
+        glVertex3f( 4.34f, -1.32f, -0.01f);
+        glVertex3f( 4.34f,  1.78f, -0.01f);
+        glVertex3f(-4.45f,  1.78f, -0.01f);
+        glEnd();
+        glEnable(GL_TEXTURE_2D);
+
+        font.PrepareText3D("RECENT SENSOR HISTORY", 0.22f);
+        glPushMatrix();
+        glTranslatef(-4.2f, 1.43f, 0.04f);
+        font.DrawPreparedQuads(0.85f, 0.92f, 1, 1);
+        glPopMatrix();
+
+        font.PrepareText3D("LATEST #" + latest.id + "   " + timestamp, 0.15f);
+        glPushMatrix();
+        glTranslatef(-4.20f, -1.1f, 0.04f);
+        font.DrawPreparedQuads(0.55f, 0.68f, 0.78f, 1);
+        glPopMatrix();
+
+        // Draw 2d grid.
+        int visible = Math.min(60, count);
+        int first = count - visible;
+        float plot_left = -4.15f, plot_right = 4.05f;
+        float plot_bottom = -0.78f, plot_top = 1.12f;
+        glDisable(GL_TEXTURE_2D);
+        glLineWidth(1);
+        glColor4f(0.34f, 0.46f, 0.6f, 0.55f);
+        glBegin(GL_LINES);
+        for (int index = 0; index <= 4; index++) {
+            float y = plot_bottom + (plot_top - plot_bottom) * index / 4.0f;
+            glVertex3f(plot_left, y, 0.025f);
+            glVertex3f(plot_right, y, 0.025f);
+        }
+        for (int index = 0; index <= 10; index++) {
+            float x = plot_left + (plot_right - plot_left) * index / 10.0f;
+            glVertex3f(x, plot_bottom, 0.025f);
+            glVertex3f(x, plot_top, 0.025f);
+        }
+        glEnd();
+
+        // Draw history graph.
+        float history_colors[][] = {
+            {1.85f, 0.3f,  0.03f},
+            {0.05f, 1.75f, 1.9f},
+            {1.65f, 0.08f, 1.85f},
+        };
+        glLineWidth(3.2f);
+        for (int series = 0; series < 3; series++) {
+            glColor4f(history_colors[series][0],history_colors[series][1],history_colors[series][2],1);
+            glBegin(GL_LINE_STRIP);
+            for (int index = 0; index < visible; index++) {
+                LiveDataRow row = all_rows.get(first+index);
+                double normalized;
+                if (series == 0)
+                    normalized = Normalize(row.temp, TEMP_MIN, TEMP_MAX);
+                else if (series == 1)
+                    normalized = Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX);
+                else
+                    normalized = Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX);
+                float x = visible <= 1 ? plot_left : plot_left + (plot_right-plot_left) * index / (visible-1.0f);
+                float y = plot_bottom + (plot_top-plot_bottom) * (float)normalized;
+                glVertex3f(x, y, 0.055f + series * 0.002f);
+            }
+            glEnd();
+        }
+        glPointSize(7);
+        glEnable(GL_POINT_SMOOTH);
+        for (int series = 0; series < 3; series++) {
+            glColor4f(history_colors[series][0],history_colors[series][1],history_colors[series][2],1);
+            glBegin(GL_POINTS);
+            for (int index = 0; index < visible; index++) {
+                LiveDataRow row = all_rows.get(first+index);
+                double normalized;
+                if (series == 0)
+                    normalized = Normalize(row.temp, TEMP_MIN, TEMP_MAX);
+                else if (series == 1)
+                    normalized = Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX);
+                else
+                    normalized = Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX);
+                float x = visible <= 1 ? plot_left : plot_left + (plot_right-plot_left) * index / (visible-1.0f);
+                float y = plot_bottom + (plot_top-plot_bottom) * (float)normalized;
+                glVertex3f(x, y, 0.055f + series * 0.002f);
+            }
+            glEnd();
+        }
+        glDisable(GL_POINT_SMOOTH);
+        glEnable(GL_TEXTURE_2D);
+
+        // Draw legend.
+        font.PrepareText3D("TEMP", 0.17f);
+        glPushMatrix();
+        glTranslatef(1.35f, 1.42f, 0.06f);
+        font.DrawPreparedQuads(1.85f, 0.3f, 0.03f, 1);
+        glPopMatrix();
+
+        font.PrepareText3D("HUMIDITY", 0.17f);
+        glPushMatrix();
+        glTranslatef(2.1f, 1.42f, 0.06f);
+        font.DrawPreparedQuads(0.05f, 1.75f, 1.9f, 1);
+        glPopMatrix();
+
+        font.PrepareText3D("PRESSURE", 0.17f);
+        glPushMatrix();
+        glTranslatef(3.25f, 1.42f, 0.06f);
+        font.DrawPreparedQuads(1.65f, 0.08f, 1.85f, 1);
+        glPopMatrix();
+
+        font.PrepareText3D("LEFT/RIGHT : CHANGE VIEW", 0.15f);
+        glPushMatrix();
+        glTranslatef(2.2f, -1.48f, 0.04f);
+        font.DrawPreparedQuads(0.55f, 0.68f, 0.78f, 1);
+        glPopMatrix();
 
         glDisable(GL_BLEND);
         glEnable(GL_DEPTH_TEST);
         glEnable(GL_LIGHTING);
     }
 
-    private void RenderGraphExplorer(List<LiveDataRow> all_data) {
-        int max_visible = 128;
-        int first = Math.max(0, all_data.size() - max_visible);
-        List<LiveDataRow> data = all_data.subList(first, all_data.size());
-        int count = data.size();
-
-        float[] xs = new float[count];
-        float[] ys = new float[count];
-        float[] zs = new float[count];
-
-        for (int i = 0; i < count; i++) {
-            LiveDataRow row = data.get(i);
-            xs[i] = MapToWorld(Normalize(row.temp, TEMP_MIN, TEMP_MAX));
-            ys[i] = MapToWorld(Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX));
-            zs[i] = MapToWorld(Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX));
+    private void Draw3DFrame() {
+        glLineWidth(1);
+        glColor4f(0.3f, 0.43f, 0.56f, 0.34f);
+        glBegin(GL_LINES);
+        for (int index = 0; index <= 12; index++) {
+            float x = -3.6f + index * 0.6f;
+            glVertex3f(x, 0.08f, -1.8f);
+            glVertex3f(x, 0.08f,  1.8f);
+            float z = -1.8f + index * 0.3f;
+            glVertex3f(-3.6f, 0.08f, z);
+            glVertex3f( 3.6f, 0.08f, z);
         }
+        for (int index = 1; index <= 4; index++) {
+            float y = index * 0.6f;
+            // Back grid lines.
+            glVertex3f(-3.6f, y, -1.8f);
+            glVertex3f( 3.6f, y, -1.8f);
+            // Left grid lines.
+            glVertex3f(-3.6f, y, -1.8f);
+            glVertex3f(-3.6f, y,  1.8f);
+        }
+        glEnd();
+
+        // Graph lanes.
+        float lane_z[] = {-1.25f, 0.0f, 1.25f};
+        float lane_colors[][] = {
+            {1.8f,  0.42f, 0.16f},
+            {0.12f, 1.55f, 1.35f},
+            {1.15f, 0.35f, 1.8f}
+        };
+        for (int index = 0; index < 3; index++) {
+            float z = lane_z[index];
+            r.DrawBlock(-3.65f, 0.075f, z-0.43f, 3.65f, 0.105f, z+0.43f,
+                        0.075f + lane_colors[index][0]*0.035f,
+                        0.09f  + lane_colors[index][1]*0.035f,
+                        0.13f  + lane_colors[index][2]*0.035f, 1);
+        }
+
+        // 3D Axes.
+        glLineWidth(2.2f);
+        glBegin(GL_LINES);
+        glColor4f(1.8f,0.42f,0.16f,1);
+        glVertex3f(-3.7f, 0.08f, -1.8f);
+        glVertex3f( 3.7f, 0.08f, -1.8f);
+
+        glColor4f(0.25f,1.65f,0.75f,1);
+        glVertex3f(-3.7f, 0.08f, -1.8f);
+        glVertex3f(-3.7f, 2.85f, -1.8f);
+
+        glColor4f(0.3f,0.75f,2,1);
+        glVertex3f(-3.7f, 0.08f, -1.8f);
+        glVertex3f(-3.7f, 0.08f,  1.8f);
+        glEnd();
+
+        // Labels.
+        glEnable(GL_TEXTURE_2D);
+        glDisable(GL_DEPTH_TEST);
+        String[] names = {"TEMPERATURE  C", "HUMIDITY  %", "PRESSURE  hPa"};
+        float[] label_z = {-1.25f, 0.0f, 1.25f};
+        float[][] colors = {
+            {1.8f,  0.48f, 0.25f},
+            {0.25f, 1.95f, 0.82f},
+            {0.72f, 0.48f, 1.8f}
+        };
+        for (int index = 0; index < 3; index++) {
+            float w = font.PrepareText3D(names[index], 0.19f);
+            glPushMatrix();
+            glTranslatef(-3.55f, 2.94f, label_z[index]-w*0.5f);
+            font.DrawPreparedQuads(colors[index][0],colors[index][1],colors[index][2],1);
+            glPopMatrix();
+        }
+    }
+
+    private void Draw3DTitle(String title, List<LiveDataRow> data) {
+        float w = font.PrepareText3D(title, 0.27f);
+        glPushMatrix();
+        glTranslatef(-w*0.5f, 3.48f, 0);
+        font.DrawPreparedQuads(0.88f,0.94f,1,1);
+        glPopMatrix();
+        String subtitle = "LAST " + data.size() + " SAMPLES     (LEFT/RIGHT: SWITCH GRAPH MODE)";
+        float sw = font.PrepareText3D(subtitle, 0.13f);
+        glPushMatrix();
+        glTranslatef(-sw*0.5f, 3.18f, 0);
+        font.DrawPreparedQuads(0.48f,0.63f,0.76f,1);
+        glPopMatrix();
+    }
+
+    private List<LiveDataRow> GetVisibleGraphRows(List<LiveDataRow> rows) {
+        int visible = Math.min(24, rows.size());
+        return rows.subList(rows.size()-visible, rows.size());
+    }
+
+    private void DrawBarGraph(List<LiveDataRow> all_rows) {
+        List<LiveDataRow> rows = GetVisibleGraphRows(all_rows);
+        int count = rows.size();
+        
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        Draw3DFrame();
+
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_TEXTURE_2D);
+
+        Draw3DTitle("BARS", rows);
+
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_LIGHTING);
+
+        float step = 7.0f / count;
+        float bar_width = Math.min(0.19f, step * 0.24f);
+        float lane_z[] = {-1.25f, 0, 1.25f};
+        float colors[][] = {
+            {1.8f,  0.42f, 0.16f},
+            {0.12f, 1.55f, 1.35f},
+            {1.15f, 0.35f, 1.8f}
+        };
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        for (int index = 0; index < count; index++) {
+            float x = -3.5f + (index+0.5f)*step;
+            for (int metric = 0; metric < 3; metric++) {
+                float h = GetMetricHeight(rows.get(index), metric);
+                float z = lane_z[metric];
+                float shade = index == count-1 ? 1.0f : 0.78f;
+                r.DrawBlock(x-bar_width,0.11f,z-0.25f,x+bar_width,h,z+0.25f,
+                            colors[metric][0]*shade,colors[metric][1]*shade,colors[metric][2]*shade,0.96f);
+            }
+        }
+        glDisable(GL_BLEND);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_LIGHTING);
+    }
+
+    private void DrawSurfaceGraph(List<LiveDataRow> all_rows) {
+        List<LiveDataRow> rows = GetVisibleGraphRows(all_rows);
+        int count = rows.size();
 
         glDisable(GL_LIGHTING);
         glDisable(GL_TEXTURE_2D);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        glLineWidth(1.0f);
-        glColor4f(0.72f, 0.82f, 0.90f, 0.24f);
-        glBegin(GL_LINES);
-        for (int i = 0; i < count; i++) {
-            glVertex3f(xs[i], ys[i], zs[i]);
-            glVertex3f(xs[i], -2.0f, zs[i]);
-        }
-        glEnd();
+        Draw3DFrame();
 
-        // Historical path.
-        // Earlier observations are blue; recent ones trend orange.
-        glLineWidth(3.0f);
-        glBegin(GL_LINE_STRIP);
-        for (int i = 0; i < count; i++) {
-            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
-            glColor4f(0.12f + 0.88f * t,
-                      0.48f + 0.28f * (1.0f - t),
-                      1.0f - 0.88f * t,
-                      0.95f);
-            glVertex3f(xs[i], ys[i], zs[i]);
-        }
-        glEnd();
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_TEXTURE_2D);
 
-        // Floor footprints use the same chronology gradient.
-        glPointSize(5.0f);
-        glBegin(GL_POINTS);
-        for (int i = 0; i < count; i++) {
-            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
-            glColor4f(0.12f + 0.88f * t,
-                      0.48f + 0.28f * (1.0f - t),
-                      1.0f - 0.88f * t,
-                      0.65f);
-            glVertex3f(xs[i], -1.98f, zs[i]);
-        }
-        glEnd();
+        Draw3DTitle("3D SURFACES", rows);
 
-        // Main observations.
-        // The latest sample is larger and bright yellow.
-        glEnable(GL_POINT_SMOOTH);
-        glPointSize(9.0f);
-        glBegin(GL_POINTS);
-        for (int i = 0; i < count; i++) {
-            float t = count <= 1 ? 1.0f : (float)i / (count - 1);
-            if (i == count - 1) {
-                glColor4f(1.0f, 0.95f, 0.35f, 1.0f);
-            } else {
-                glColor4f(0.12f + 0.88f * t,
-                          0.48f + 0.28f * (1.0f - t),
-                          1.0f - 0.88f * t,
-                          0.95f);
-            }
-            glVertex3f(xs[i], ys[i], zs[i]);
-        }
-        glEnd();
-
-        // Highlight newest observation with a yellow crosshair.
-        glLineWidth(2.0f);
-        glColor4f(1.0f, 0.95f, 0.35f, 0.95f);
-        glBegin(GL_LINES);
-        float lx = xs[count - 1], ly = ys[count - 1], lz = zs[count - 1];
-        glVertex3f(lx - 0.12f, ly, lz); glVertex3f(lx + 0.12f, ly, lz);
-        glVertex3f(lx, ly - 0.12f, lz); glVertex3f(lx, ly + 0.12f, lz);
-        glVertex3f(lx, ly, lz - 0.12f); glVertex3f(lx, ly, lz + 0.12f);
-        glEnd();
-
-        // Selected historical observation gets a larger white marker.
-        int selected_global = selected_sample_index;
-        int selected_local = selected_global - first;
-        if (selected_local >= 0 && selected_local < count) {
-            glPointSize(17.0f);
-            glColor4f(1.0f, 1.0f, 1.0f, 0.95f);
-            glBegin(GL_POINTS);
-            glVertex3f(xs[selected_local], ys[selected_local], zs[selected_local]);
-            glEnd();
-        }
-        glDisable(GL_POINT_SMOOTH);
-        glDisable(GL_BLEND);
+        glEnable(GL_DEPTH_TEST);
         glEnable(GL_LIGHTING);
-        DrawExplorerLabels(data, selected_local);
+
+        float step = 7.0f / Math.max(1,count-1);
+        float lane_z[] = {-1.25f,0,1.25f};
+        float colors[][] = {
+            {1.7f,  0.38f, 0.12f},
+            {0.08f, 1.45f, 1.2f},
+            {1.1f,  0.28f, 1.7f}
+        };
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        for (int metric = 0; metric < 3; metric++) {
+            float z = lane_z[metric];
+            glBegin(GL_QUADS);
+            for (int index = 0; index < count-1; index++) {
+                float x0 = -3.5f + index*step;
+                float x1 = x0+step;
+                float y0 = GetMetricHeight(rows.get(index), metric);
+                float y1 = GetMetricHeight(rows.get(index+1), metric);
+                float alpha = (index == (count-2)) ? 0.88f : 0.66f;
+                glColor4f(colors[metric][0],colors[metric][1],colors[metric][2],alpha);
+                glVertex3f(x0,0.11f,z-0.38f);
+                glVertex3f(x1,0.11f,z-0.38f);
+                glVertex3f(x1,y1,z-0.38f);
+                glVertex3f(x0,y0,z-0.38f);
+                glVertex3f(x0,0.11f,z+0.38f);
+                glVertex3f(x1,0.11f,z+0.38f);
+                glVertex3f(x1,y1,z+0.38f);
+                glVertex3f(x0,y0,z+0.38f);
+                glVertex3f(x0,y0,z-0.38f);
+                glVertex3f(x1,y1,z-0.38f);
+                glVertex3f(x1,y1,z+0.38f);
+                glVertex3f(x0,y0,z+0.38f);
+            }
+            glEnd();
+
+            r.DrawBlock(-3.5f,0.105f,z-0.4f,3.5f,0.14f,z+0.4f,
+                        colors[metric][0]*0.10f,colors[metric][1]*0.10f,colors[metric][2]*0.10f,0.9f);
+        }
+        glDisable(GL_BLEND);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_LIGHTING);
+    }
+
+    private void DrawHeatmapGraph(List<LiveDataRow> all_rows) {
+        List<LiveDataRow> rows = GetVisibleGraphRows(all_rows);
+        int count = rows.size();
+        
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        Draw3DFrame();
+
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_TEXTURE_2D);
+
+        Draw3DTitle("3D HEATMAP", rows);
+
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_LIGHTING);
+
+        float step = 7.0f / count;
+        float tile_width = step*0.43f;
+        float lane_z[] = {-1.25f,0,1.25f};
+        float colors[][] = {
+            {1.0f,  0.25f, 0.08f},
+            {0.08f, 0.95f, 0.82f},
+            {0.65f, 0.25f, 1}
+        };
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        for (int index = 0; index < count; index++) {
+            float x = -3.5f + (index+0.5f)*step;
+            for (int metric = 0; metric < 3; metric++) {
+                float n = (GetMetricHeight(rows.get(index), metric)-0.22f)/2.45f;
+                float k = 0.2f;
+                float b = k * 0.4f;
+                float intensity = k + n*(1-k);
+                float z = lane_z[metric];
+                float red   = b + colors[metric][0]*intensity;
+                float green = b + colors[metric][1]*intensity;
+                float blue  = b + colors[metric][2]*intensity;
+                float h = 0.14f + n*0.72f;
+                r.DrawBlock(x-tile_width,0.12f,z-0.38f,x+tile_width,0.12f+h,z+0.38f,
+                            red,green,blue,0.98f);
+            }
+        }
+        glDisable(GL_BLEND);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_LIGHTING);
     }
 
     private void RenderLiveData(AtomicReference<List<LiveDataRow>> latest_data) {
@@ -898,7 +1165,7 @@ public class Game {
             glDisable(GL_LIGHTING);
             glEnable(GL_TEXTURE_2D);
             float k = 1.6f;
-            float wait_width = font.PrepareText3D("Waiting for data...", 0.75f);
+            float wait_width = font.PrepareText3D("Waiting for data...", 0.65f);
             glPushMatrix();
             glTranslatef(-wait_width*0.5f, 0, 0);
             font.DrawPreparedQuads(k,k,k,k);
@@ -909,490 +1176,19 @@ public class Game {
 
         switch (live_data_mode) {
             case LiveDataMode.DASHBOARD:
-                glDisable(GL_LIGHTING);
-                glDisable(GL_TEXTURE_2D);
-                glDisable(GL_CULL_FACE);
-                glDisable(GL_DEPTH_TEST);
-                glEnable(GL_BLEND);
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-                glColor4f(0.025f, 0.045f, 0.075f, 1);
-                glBegin(GL_QUADS);
-                glVertex3f(-4.8f, -1.65f, -0.1f);
-                glVertex3f( 4.8f, -1.65f, -0.1f);
-                glVertex3f( 4.8f,  4.25f, -0.1f);
-                glVertex3f(-4.8f,  4.25f, -0.1f);
-                glEnd();
-
-                glColor4f(0.065f, 0.125f, 0.19f, 1);
-                glBegin(GL_QUADS);
-                glVertex3f(-4.8f, 3.45f, -0.04f);
-                glVertex3f( 4.8f, 3.45f, -0.04f);
-                glVertex3f( 4.8f, 4.25f, -0.04f);
-                glVertex3f(-4.8f, 4.25f, -0.04f);
-                glEnd();
-
-                glEnable(GL_TEXTURE_2D);
-                font.PrepareText3D("LIVE SENSOR DASHBOARD", 0.48f);
-                glPushMatrix();
-                glTranslatef(-4.42f, 3.81f, 0.02f);
-                font.DrawPreparedQuads(1.15f, 1.25f, 1.4f, 1);
-                glPopMatrix();
-
-                font.PrepareText3D("REAL TIME ENVIRONMENT MONITOR", 0.19f);
-                glPushMatrix();
-                glTranslatef(-4.4f, 3.51f, 0.02f);
-                font.DrawPreparedQuads(0.45f, 0.75f, 0.92f, 1);
-                glPopMatrix();
-
-                LiveDataRow latest = current_data.get(count-1);
-                String timestamp = latest.created_at == null ? "TIME UNAVAILABLE" :
-                        DateTimeFormatter.ofPattern("dd MMM yyyy  HH:mm:ss").withZone(ZoneId.systemDefault()).format(latest.created_at);
-
-                float card_left[]  = {-4.45f, -1.48f, 1.49f};
-                float card_right[] = {-1.6f, 1.37f, 4.34f};
-                float card_red[]   = {1.75f, 0.1f, 1.35f};
-                float card_green[] = {0.42f, 1.55f, 0.18f};
-                float card_blue[]  = {0.08f, 1.85f, 1.75f};
-                String metric_names[] = {"TEMPERATURE", "HUMIDITY", "PRESSURE"};
-                String metric_values[] = {
-                    String.format("%.1f", latest.temp),
-                    String.format("%.1f", latest.humidity),
-                    String.format("%.1f", latest.pressure)
-                };
-                String metric_units[] = {"DEG C", "PERCENT", "hPa"};
-
-                for (int index = 0; index < 3; index++) {
-                    glDisable(GL_TEXTURE_2D);
-
-                    glColor4f(0.075f, 0.145f, 0.205f, 1);
-                    glBegin(GL_QUADS);
-                    glVertex3f(card_left[index],  2.02f, -0.01f);
-                    glVertex3f(card_right[index], 2.02f, -0.01f);
-                    glVertex3f(card_right[index], 3.28f, -0.01f);
-                    glVertex3f(card_left[index],  3.28f, -0.01f);
-                    glEnd();
-
-                    glColor4f(card_red[index], card_green[index], card_blue[index], 1);
-                    glBegin(GL_QUADS);
-                    glVertex3f(card_left[index], 2.02f, 0.015f);
-                    glVertex3f(card_left[index] + 0.055f, 2.02f, 0.015f);
-                    glVertex3f(card_left[index] + 0.055f, 3.28f, 0.015f);
-                    glVertex3f(card_left[index], 3.28f, 0.015f);
-                    glEnd();
-
-                    glEnable(GL_TEXTURE_2D);
-
-                    font.PrepareText3D(metric_names[index], 0.19f);
-                    glPushMatrix();
-                    glTranslatef(card_left[index] + 0.2f, 2.98f, 0.06f);
-                    font.DrawPreparedQuads(0.7f, 0.78f, 0.88f, 1);
-                    glPopMatrix();
-
-                    font.PrepareText3D(metric_values[index], 0.57f);
-                    glPushMatrix();
-                    glTranslatef(card_left[index] + 0.2f, 2.36f, 0.06f);
-                    font.DrawPreparedQuads(1.35f, 1.4f, 1.5f, 1);
-                    glPopMatrix();
-
-                    font.PrepareText3D(metric_units[index], 0.17f);
-                    glPushMatrix();
-                    glTranslatef(card_left[index] + 0.2f, 2.13f, 0.06f);
-                    font.DrawPreparedQuads(card_red[index], card_green[index], card_blue[index], 1);
-                    glPopMatrix();
-                }
-
-                glDisable(GL_TEXTURE_2D);
-                glColor4f(0.055f, 0.095f, 0.15f, 1);
-                glBegin(GL_QUADS);
-                glVertex3f(-4.45f, -1.32f, -0.01f);
-                glVertex3f( 4.34f, -1.32f, -0.01f);
-                glVertex3f( 4.34f,  1.78f, -0.01f);
-                glVertex3f(-4.45f,  1.78f, -0.01f);
-                glEnd();
-                glEnable(GL_TEXTURE_2D);
-
-                font.PrepareText3D("RECENT SENSOR HISTORY", 0.22f);
-                glPushMatrix();
-                glTranslatef(-4.2f, 1.43f, 0.04f);
-                font.DrawPreparedQuads(0.85f, 0.92f, 1, 1);
-                glPopMatrix();
-
-                font.PrepareText3D("LATEST #" + latest.id + "   " + timestamp, 0.15f);
-                glPushMatrix();
-                glTranslatef(-4.20f, -1.1f, 0.04f);
-                font.DrawPreparedQuads(0.55f, 0.68f, 0.78f, 1);
-                glPopMatrix();
-
-                // Draw 2d grid.
-                int visible = Math.min(60, count);
-                int first = count - visible;
-                float plot_left = -4.15f, plot_right = 4.05f;
-                float plot_bottom = -0.78f, plot_top = 1.12f;
-                glDisable(GL_TEXTURE_2D);
-                glLineWidth(1);
-                glColor4f(0.34f, 0.46f, 0.6f, 0.55f);
-                glBegin(GL_LINES);
-                for (int index = 0; index <= 4; index++) {
-                    float y = plot_bottom + (plot_top - plot_bottom) * index / 4.0f;
-                    glVertex3f(plot_left, y, 0.025f);
-                    glVertex3f(plot_right, y, 0.025f);
-                }
-                for (int index = 0; index <= 10; index++) {
-                    float x = plot_left + (plot_right - plot_left) * index / 10.0f;
-                    glVertex3f(x, plot_bottom, 0.025f);
-                    glVertex3f(x, plot_top, 0.025f);
-                }
-                glEnd();
-
-                // Draw history graph.
-                float history_red[]   = {1.85f, 0.05f, 1.65f};
-                float history_green[] = {0.30f, 1.75f, 0.08f};
-                float history_blue[]  = {0.03f, 1.9f,  1.85f};
-                glLineWidth(3.2f);
-                for (int series = 0; series < 3; series++) {
-                    glColor4f(history_red[series],history_green[series],history_blue[series],1);
-                    glBegin(GL_LINE_STRIP);
-                    for (int index = 0; index < visible; index++) {
-                        LiveDataRow row = current_data.get(first+index);
-                        double normalized;
-                        if (series == 0)
-                            normalized = Normalize(row.temp, TEMP_MIN, TEMP_MAX);
-                        else if (series == 1)
-                            normalized = Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX);
-                        else
-                            normalized = Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX);
-                        float x = visible <= 1 ? plot_left : plot_left + (plot_right-plot_left) * index / (visible-1.0f);
-                        float y = plot_bottom + (plot_top-plot_bottom) * (float)normalized;
-                        glVertex3f(x, y, 0.055f + series * 0.002f);
-                    }
-                    glEnd();
-                }
-                glPointSize(7);
-                glEnable(GL_POINT_SMOOTH);
-                for (int series = 0; series < 3; series++) {
-                    glColor4f(history_red[series],history_green[series],history_blue[series],1);
-                    glBegin(GL_POINTS);
-                    for (int index = 0; index < visible; index++) {
-                        LiveDataRow row = current_data.get(first+index);
-                        double normalized;
-                        if (series == 0)
-                            normalized = Normalize(row.temp, TEMP_MIN, TEMP_MAX);
-                        else if (series == 1)
-                            normalized = Normalize(row.humidity, HUMIDITY_MIN, HUMIDITY_MAX);
-                        else
-                            normalized = Normalize(row.pressure, PRESSURE_MIN, PRESSURE_MAX);
-                        float x = visible <= 1 ? plot_left : plot_left + (plot_right-plot_left) * index / (visible-1.0f);
-                        float y = plot_bottom + (plot_top-plot_bottom) * (float)normalized;
-                        glVertex3f(x, y, 0.055f + series * 0.002f);
-                    }
-                    glEnd();
-                }
-                glDisable(GL_POINT_SMOOTH);
-                glEnable(GL_TEXTURE_2D);
-
-                // Draw legend.
-                font.PrepareText3D("TEMP", 0.17f);
-                glPushMatrix();
-                glTranslatef(1.35f, 1.42f, 0.06f);
-                font.DrawPreparedQuads(1.85f, 0.3f, 0.03f, 1);
-                glPopMatrix();
-
-                font.PrepareText3D("HUMIDITY", 0.17f);
-                glPushMatrix();
-                glTranslatef(2.1f, 1.42f, 0.06f);
-                font.DrawPreparedQuads(0.05f, 1.75f, 1.9f, 1);
-                glPopMatrix();
-
-                font.PrepareText3D("PRESSURE", 0.17f);
-                glPushMatrix();
-                glTranslatef(3.25f, 1.42f, 0.06f);
-                font.DrawPreparedQuads(1.65f, 0.08f, 1.85f, 1);
-                glPopMatrix();
-
-                font.PrepareText3D("LEFT/RIGHT : CHANGE VIEW", 0.15f);
-                glPushMatrix();
-                glTranslatef(2.2f, -1.48f, 0.04f);
-                font.DrawPreparedQuads(0.55f, 0.68f, 0.78f, 1);
-                glPopMatrix();
-
-                glDisable(GL_BLEND);
-                glEnable(GL_DEPTH_TEST);
-                glEnable(GL_TEXTURE_2D);
-                glEnable(GL_LIGHTING);
+                DrawDashboard(current_data);
             break;
                 
             case LiveDataMode.BARS:
-                // Bar charts.
-                if (count > 0) {
-                    float bar_half_width = 0.32f;
-                    float bar_width = bar_half_width * 2;
-                    float spacing_x = 1.4f;
-                    float start_x = -((count - 1) * spacing_x) * 0.5f;
-
-                    float graph_min_x = start_x - bar_half_width - 0.20f;
-                    float graph_max_x = start_x + (count - 1) * spacing_x + bar_half_width + 0.20f;
-                    DrawGraphGrid(graph_min_x, graph_max_x, 0, 2.8f, -1.45f, 1.45f);
-
-                    float temp_z     = 1.05f;
-                    float humidity_z = 0;
-                    float pressure_z = -1.05f;
-
-                    float temp_color[] = {0.95f, 0.32f, 0.12f};
-                    float humidity_color[] = {0.15f, 0.55f, 0.95f};
-                    float pressure_color[] = {0.62f, 0.32f, 0.92f};
-                    
-                    // Draw bars.
-                    glDisable(GL_TEXTURE_2D);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-
-                        // Bar to represent temp height.
-                        float temp_height  = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float temp_y_scale = temp_height / bar_width;
-                        glPushMatrix();
-                        glTranslatef(x, temp_height * 0.5f, temp_z);
-                        glScalef(1, temp_y_scale, 1);
-                        r.DrawCube(0,0,0, bar_half_width, temp_color[0],temp_color[1],temp_color[2],1);
-                        glPopMatrix();
-
-                        // Humidity.
-                        float humidity_height  = Math.max(0.15f, Math.min(2.5f, ((float)row.humidity / 100.0f) * 2.5f));
-                        float humidity_y_scale = humidity_height / bar_width;
-                        glPushMatrix();
-                        glTranslatef(x, humidity_height * 0.5f, humidity_z);
-                        glScalef(1, humidity_y_scale, 1);
-                        r.DrawCube(0,0,0, bar_half_width, humidity_color[0],humidity_color[1],humidity_color[2],1);
-                        glPopMatrix();
-
-                        // Pressure height (normalized around 900-1050).
-                        float pressure_n = Math.max(0, Math.min(1, ((float)row.pressure - 900) / 80.0f));
-                        float pressure_height = Math.max(0.15f, Math.min(2.5f, 0.15f + pressure_n * 2.35f));
-                        float pressure_y_scale = pressure_height / bar_width;
-                        glPushMatrix();
-                        glTranslatef(x, pressure_height*0.5f, pressure_z);
-                        glScalef(1, pressure_y_scale, 1);
-                        r.DrawCube(0,0,0, bar_half_width, pressure_color[0],pressure_color[1],pressure_color[2],1);
-                        glPopMatrix();
-                    }
-
-                    // Draw labels on top!
-                    glEnable(GL_TEXTURE_2D);
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    glDisable(GL_LIGHTING);
-                    glDisable(GL_DEPTH_TEST);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        
-                        float temp_height = Math.max(0.15f, Math.min(2.5f, (float) row.temp * 0.05f));
-                        String temp_label = String.format("%.0fC", row.temp);
-                        float temp_w = font.PrepareText3D(temp_label, 0.30f);
-
-                        glPushMatrix();
-                        glTranslatef(x - temp_w * 0.5f, temp_height + 0.35f, temp_z);
-                        font.DrawPreparedQuads(1, 1, 1, 1);
-                        glPopMatrix();
-
-                        float humidity_height = Math.max(0.15f, Math.min(2.5f, ((float) row.humidity / 100.0f) * 2.5f));
-                        String humidity_label = String.format("%.0f%%", row.humidity);
-                        float humidity_w = font.PrepareText3D(humidity_label, 0.30f);
-
-                        glPushMatrix();
-                        glTranslatef(x - humidity_w * 0.5f, humidity_height + 0.35f, humidity_z);
-                        font.DrawPreparedQuads(1, 1, 1, 1);
-                        glPopMatrix();
-
-                        float pressure_n = Math.max(0.0f, Math.min(1.0f, ((float)row.pressure - 900.0f) / 80.0f));
-                        float pressure_height = Math.max(0.15f, Math.min(2.5f, 0.15f + pressure_n * 2.35f));
-                        String pressure_label = String.format("%.0fhPa", row.pressure);
-                        float pressure_w = font.PrepareText3D(pressure_label, 0.28f);
-                        glPushMatrix();
-                        glTranslatef(x - pressure_w * 0.5f, pressure_height + 0.30f, pressure_z);
-                        font.DrawPreparedQuads(1, 1, 1, 1);
-                        glPopMatrix();
-                    }
-                    glEnable(GL_DEPTH_TEST);
-                    glEnable(GL_LIGHTING);
-                    glDisable(GL_BLEND);
-                }
+                DrawBarGraph(current_data);
             break;
 
-            case LiveDataMode.BASIC_CURVE_GRAPH:
-                // Basic graph.
-                if (count > 0) {
-                    float spacing_x = 1.4f;
-                    float start_x = -((count - 1) * spacing_x) * 0.5f;
-
-                    DrawGraphGrid(start_x - 0.5f,
-                                  start_x + (count - 1) * spacing_x + 0.5f,
-                                  0.0f, 2.8f, -1.5f, 1.5f);
-
-                    glDisable(GL_LIGHTING);
-                    glDisable(GL_TEXTURE_2D);
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-                    // 3D curve connecting across rows.
-                    // y=temp, z=humidity.
-                    glLineWidth(3.0f);
-                    glColor4f(0.15f, 0.90f, 0.75f, 1.0f);
-                    glBegin(GL_LINE_STRIP);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-                        glVertex3f(x, y, z);
-                    }
-                    glEnd();
-
-                    // Draw 3D data points.
-                    glPointSize(8.0f);
-                    glColor4f(1, 0.85f, 0.25f, 1);
-                    glEnable(GL_POINT_SMOOTH);
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    glBegin(GL_POINTS);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-                        glVertex3f(x, y, z);
-                    }
-                    glEnd();
-                    glDisable(GL_POINT_SMOOTH);
-
-                    // 3D labels.
-                    glEnable(GL_TEXTURE_2D);
-                    glDisable(GL_DEPTH_TEST);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-
-                        String label = String.format("(%.0fC, %.0f%%)", row.temp, row.humidity);
-                        float w = font.PrepareText3D(label, 0.26f);
-
-                        glPushMatrix();
-                        glTranslatef(x-w*0.5f, y+0.25f, z);
-                        font.DrawPreparedQuads(1,1,1,1);
-                        glPopMatrix();
-                    }
-                    glEnable(GL_DEPTH_TEST);
-                    glDisable(GL_BLEND);
-                    glEnable(GL_LIGHTING);
-                }
+            case LiveDataMode.SURFACE:
+                DrawSurfaceGraph(current_data);
             break;
 
-            case LiveDataMode.CROSSHATCHED_CURVE:
-                // Crosshatched 3D curve ribbon.
-                if (count > 0) {
-                    float spacing_x = 1.4f;
-                    float start_x = -((count - 1) * spacing_x) * 0.5f;
-
-                    DrawGraphGrid(start_x - 0.5f,
-                                  start_x + (count - 1) * spacing_x + 0.5f,
-                                  0.0f, 2.8f, -1.5f, 1.5f);
-
-                    glDisable(GL_LIGHTING);
-                    glDisable(GL_TEXTURE_2D);
-
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    glLineWidth(1.5f);
-                    glColor4f(0.35f, 0.75f, 0.9f, 0.45f);
-                    glBegin(GL_LINES);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-
-                        // Vertical drop to floor at (x,0,z).
-                        glVertex3f(x,y,z);
-                        glVertex3f(x,0,z);
-
-                        // Diagonal crosshatch to next point's floor projection.
-                        if ((index+1) < count) {
-                            LiveDataRow next = current_data.get(index+1);
-                            float nx = start_x + (index+1) * spacing_x;
-                            float ny = Math.max(0.15f, Math.min(2.5f, (float)next.temp * 0.05f));
-                            float nz = Math.max(-1.25f, Math.min(1.25f, (((float) next.humidity / 100.0f) * 2.5f) - 1.25f));
-
-                            glVertex3f(x,y,z);
-                            glVertex3f(nx,0,nz);
-
-                            glVertex3f(x,0,z);
-                            glVertex3f(nx,ny,nz);
-                        }
-                    }
-                    glEnd();
-                    glDisable(GL_BLEND);
-
-                    // Main 3D curve.
-                    // y=temp, z=humidity.
-                    glLineWidth(3.0f);
-                    glColor4f(0.15f, 0.9f, 0.7f, 1);
-                    glBegin(GL_LINE_STRIP);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-                        glVertex3f(x,y,z);
-                    }
-                    glEnd();
-
-                    // Data points.
-                    glPointSize(8.0f);
-                    glColor4f(1,0.85f,0.25f,1);
-                    glEnable(GL_POINT_SMOOTH);
-                    glEnable(GL_BLEND);
-                    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    glBegin(GL_POINTS);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float)row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-                        glVertex3f(x,y,z);
-                    }
-                    glEnd();
-                    glDisable(GL_POINT_SMOOTH);
-
-                    // 3D labels.
-                    glEnable(GL_TEXTURE_2D);
-                    glDisable(GL_DEPTH_TEST);
-                    for (int index = 0; index < count; index++) {
-                        LiveDataRow row = current_data.get(index);
-                        float x = start_x + index * spacing_x;
-                        float y = Math.max(0.15f, Math.min(2.5f, (float) row.temp * 0.05f));
-                        float z = Math.max(-1.25f, Math.min(1.25f, (((float) row.humidity / 100.0f) * 2.5f) - 1.25f));
-
-                        String label = String.format("(%.0fC, %.0f%%)", row.temp, row.humidity);
-                        float w = font.PrepareText3D(label, 0.26f);
-
-                        glPushMatrix();
-                        glTranslatef(x - w * 0.5f, y + 0.25f, z);
-                        font.DrawPreparedQuads(1,1,1,1);
-                        glPopMatrix();
-                    }
-                    glEnable(GL_DEPTH_TEST);
-                    glDisable(GL_BLEND);
-                    glEnable(GL_LIGHTING);
-                }
-            break;
-
-            case LiveDataMode.ATMOSPHERIC_3D:
-                if (count > 0) {
-                    DrawGraphGrid(-2.0f, 2.0f, -2.0f, 2.0f, -2.0f, 2.0f);
-                    RenderGraphExplorer(current_data);
-                }
+            case LiveDataMode.HEATMAP:
+                DrawHeatmapGraph(current_data);
             break;
         }
     }
