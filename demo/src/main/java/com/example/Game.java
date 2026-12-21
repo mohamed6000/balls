@@ -46,7 +46,6 @@ public class Game {
     private ProgramState program_state;
     private LiveDataMode live_data_mode;
     private Font font;
-    private int selected_sample_index;
     private boolean enable_camera_control;
 
     private int render_target_width;
@@ -106,7 +105,6 @@ public class Game {
         bloom = new BloomPass(1280, 800);
         program_state = ProgramState.LIVE_DATA;
         live_data_mode = LiveDataMode.DASHBOARD;
-        selected_sample_index = 0;
 
         font = new Font("C:/windows/fonts/arial.ttf", 128);
 
@@ -644,13 +642,6 @@ public class Game {
             }
             delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
             live_data_mode = LiveDataMode.values()[delta];
-
-            if (window.IsButtonPressed(Button.MOVE_UP)) {
-                selected_sample_index += 1;
-            } else if (window.IsButtonPressed(Button.MOVE_DOWN)) {
-                selected_sample_index -= 1;
-            }
-            selected_sample_index = Math.max(0, Math.min(data.size()-1, selected_sample_index));
         }
     }
 
@@ -891,7 +882,7 @@ public class Game {
         font.DrawPreparedQuads(1.65f, 0.08f, 1.85f, 1);
         glPopMatrix();
 
-        font.PrepareText3D("LEFT/RIGHT : CHANGE VIEW", 0.15f);
+        font.PrepareText3D("LEFT/RIGHT: CHANGE VIEW", 0.15f);
         glPushMatrix();
         glTranslatef(2.2f, -1.48f, 0.04f);
         font.DrawPreparedQuads(0.55f, 0.68f, 0.78f, 1);
@@ -981,7 +972,7 @@ public class Game {
         glTranslatef(-w*0.5f, 3.48f, 0);
         font.DrawPreparedQuads(0.88f,0.94f,1,1);
         glPopMatrix();
-        String subtitle = "LAST " + data.size() + " SAMPLES     (LEFT/RIGHT: SWITCH GRAPH MODE)";
+        String subtitle = "LAST " + data.size() + " SAMPLES    (LEFT/RIGHT: SWITCH GRAPH MODE)";
         float sw = font.PrepareText3D(subtitle, 0.13f);
         glPushMatrix();
         glTranslatef(-sw*0.5f, 3.18f, 0);
