@@ -39,10 +39,9 @@ public class Camera {
         position[2] = z;
     }
 
-    public void SetRotation(float x, float y, float z) {
+    public void SetRotation(float x, float y) {
         rotation[0] = x;
         rotation[1] = y;
-        rotation[2] = z;
     }
 
     public void SetTarget(float x, float y, float z) {

@@ -114,6 +114,19 @@ public class LiveData {
         fetcher_thread.start(); // Start fetching in the background.
     }
 
+    public void ResetState() {
+        player_friction = 0.25f;
+        player_speed    = 20.0f;
+
+        camera.UpdateParams(-89, 89, 1, 45, 3.2f);
+        player[0] = 0;
+        player[1] = 1.5f;
+        player[2] = 0;
+        camera.SetTarget(player);
+
+        live_data_mode = LiveDataMode.DASHBOARD;
+    }
+
     static Map<String, String> LoadEnvFile(String filename) throws IOException {
         Map<String, String> env = new HashMap<>();
         Path path = Path.of(filename);

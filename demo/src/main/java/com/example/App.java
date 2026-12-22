@@ -13,7 +13,7 @@ public class App
     public static void main( String[] args )
     {
         try {
-            ProgramState program_state = ProgramState.GAME;
+            ProgramState program_state = ProgramState.LIVE_DATA;
 
             Window window = new Window(1280, 800, "Live Sensor Dashboard");
             Renderer r = new Renderer();
@@ -66,8 +66,6 @@ public class App
             int fps_frame_count = 0;
             int current_fps = 0;
 
-            window.PointerLockAndHide(program_state == ProgramState.GAME);
-
             double last_frame_time = GLFW.glfwGetTime();
             // Loop.
             while (!window.ShouldClose()) {
@@ -96,6 +94,21 @@ public class App
                 double delta_y = pointer_y - last_pointer_y;
                 last_pointer_x = pointer_x;
                 last_pointer_y = pointer_y;
+
+                if (window.IsButtonPressed(Button.ACTION)) {
+                    if (program_state == ProgramState.LIVE_DATA) {
+                        program_state = ProgramState.GAME;
+                        camera.SetPosition(0, 0, 0);
+                        camera.SetRotation(0, 0);
+                        window.PointerLockAndHide(true);
+                    } else if (program_state == ProgramState.GAME) {
+                        program_state = ProgramState.LIVE_DATA;
+                        live_data.ResetState();
+                        camera.SetPosition(0, 0, 0);
+                        camera.SetRotation(0, 0);
+                        window.PointerLockAndHide(false);
+                    }
+                }
 
                 boolean enable_camera_control = (program_state == ProgramState.LIVE_DATA) && window.IsButtonDown(Button.RIGHT_POINTER);
                 boolean allow_camera_rotation = (program_state == ProgramState.GAME) || enable_camera_control;
