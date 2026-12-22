@@ -98,6 +98,7 @@ public class Game {
     private boolean current_goal_reached;
 
     private ParticleEmitter emitter;
+    private long last_data_id;
 
     public Game() throws Exception {
         window = new Window(1280, 800, "Live Sensor Dashboard");
@@ -146,6 +147,7 @@ public class Game {
         shadow_matrix = new float[16];
 
         emitter = new ParticleEmitter();
+        last_data_id = Long.MIN_VALUE;
 
         player_velocity = new float[]{0, 0, 0};
         player_friction = 0.25f;
@@ -642,6 +644,33 @@ public class Game {
             }
             delta = Math.max(0, Math.min(LiveDataMode.values().length-1, delta));
             live_data_mode = LiveDataMode.values()[delta];
+        }
+
+        // Particles.
+        List<LiveDataRow> particle_rows = data;
+        if (!particle_rows.isEmpty()) {
+            LiveDataRow latest = particle_rows.get(particle_rows.size()-1);
+            if (last_data_id == Long.MIN_VALUE) {
+                last_data_id = latest.id;
+            } else if (latest.id > last_data_id) {
+                float x, y, z;
+                if (live_data_mode == LiveDataMode.DASHBOARD) {
+                    float n = (float)(Normalize(latest.temp,     TEMP_MIN,     TEMP_MAX) +
+                                      Normalize(latest.humidity, HUMIDITY_MIN, HUMIDITY_MAX) +
+                                      Normalize(latest.pressure, PRESSURE_MIN, PRESSURE_MAX)) / 3.0f;
+                    x = 4.05f;
+                    y = -0.78f + n*1.9f;
+                    z = 0.055f;
+                } else {
+                    int visible = Math.min(24, particle_rows.size());
+                    float step = 7.0f / (live_data_mode == LiveDataMode.SURFACE ? Math.max(1, visible-1) : visible);
+                    x = live_data_mode == LiveDataMode.SURFACE ? 3.5f : -3.5f + (visible-0.5f)*step;
+                    y = (GetMetricHeight(latest, 0) + GetMetricHeight(latest, 1) + GetMetricHeight(latest, 2)) / 3;
+                    z = 0;
+                }
+                emitter.SpawnBurst(x, y, z, 40, 2.98f, 1, 6, 0.3f, 2,0.8f,0.2f);
+                last_data_id = latest.id;
+            }
         }
     }
 
