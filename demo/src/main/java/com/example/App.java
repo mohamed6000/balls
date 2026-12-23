@@ -17,9 +17,9 @@ public class App
 
             Window window = new Window(1280, 800, "Live Sensor Dashboard");
             Renderer r = new Renderer();
-            BloomPass bloom = new BloomPass(1280, 800);
+            BloomPass bloom = new BloomPass(r, 1280, 800);
             Camera camera = new Camera();
-            Font font = new Font("C:/windows/fonts/arial.ttf", 128);
+            Font font = new Font(r, "C:/windows/fonts/arial.ttf", 128);
 
             int tex_container  = r.CreateTexture("assets/textures/container.jpg", true, true);
             int tex_container2 = r.CreateTexture("assets/textures/container2.png", true, true);

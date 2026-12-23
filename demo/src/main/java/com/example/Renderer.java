@@ -224,13 +224,15 @@ class Font {
         }
     }
 
+    private Renderer renderer;
     private int texture_id;
     private STBTTBakedChar.Buffer char_data;
     private int bitmap_width, bitmap_height;
     private int character_height;
     private List<Quad> temp_quads;
 
-    public Font(String filename, int pixel_size) throws Exception {
+    public Font(Renderer renderer, String filename, int pixel_size) throws Exception {
+        this.renderer = renderer;
         byte[] bytes = Files.readAllBytes(Path.of(filename));
         ByteBuffer ttf_buffer = BufferUtils.createByteBuffer(bytes.length);
         ttf_buffer.put(bytes).flip();
@@ -247,7 +249,7 @@ class Font {
 
         bitmap.rewind();
         texture_id = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, texture_id);
+        renderer.BindTexture2D(texture_id);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -282,7 +284,7 @@ class Font {
             float baseline = y;
             STBTTAlignedQuad q = STBTTAlignedQuad.malloc(stack);
 
-            glBindTexture(GL_TEXTURE_2D, texture_id);
+            renderer.BindTexture2D(texture_id);
 
             float font_scale = scale * (1.0f / character_height);
 
@@ -365,7 +367,7 @@ class Font {
     }
 
     public void DrawPreparedQuads(List<Quad> quads, float r, float g, float b, float a) {
-        glBindTexture(GL_TEXTURE_2D, texture_id);
+        renderer.BindTexture2D(texture_id);
         glColor4f(r, g, b, a);
 
         glBegin(GL_TRIANGLES);
@@ -416,6 +418,7 @@ class Font {
 
 public class Renderer {
     private Vertex sphere_buffer[];
+    private int last_texture_id;
 
     public Renderer() {
         GL.createCapabilities();
@@ -424,6 +427,7 @@ public class Renderer {
         glEnable(GL_DEPTH_TEST);
 
         glEnable(GL_TEXTURE_2D);
+        last_texture_id = -1;
 
         // Lights config.
         glShadeModel(GL_SMOOTH);
@@ -490,6 +494,13 @@ public class Renderer {
                 n++;
             }
         }
+    }
+
+    public void BindTexture2D(int id) {
+        if (id != last_texture_id) {
+            glBindTexture(GL_TEXTURE_2D, id);
+        }
+        last_texture_id = id;
     }
 
     private static int pack_argb(ByteBuffer data, int x, int y, int width) {
@@ -560,7 +571,7 @@ public class Renderer {
         data = stbi_load(filename, width, height, channels, 4);
         if (data != null) {
             texture_id = glGenTextures();
-            glBindTexture(GL_TEXTURE_2D, texture_id);
+            BindTexture2D(texture_id);
             glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
             // Set texture filters.
