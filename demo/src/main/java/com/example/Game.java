@@ -113,7 +113,7 @@ public class Game {
             for (int x = 0; x < level_width; x++) {
                 int tile = level_data[y*level_width+x];
                 if (tile != 0) {
-                    r.BindTexture2D(tile);
+                    r.BindTexture2D(0, tile);
                     r.DrawCube(x, half_cube_size, y, half_cube_size, red,g,b,a);
                 }
             }
@@ -122,7 +122,7 @@ public class Game {
         // Draw goal object.
         {
             goal_material.Update();
-            r.BindTexture2D(0);
+            r.BindTexture2D(0, 0);
             r.DrawSphere(goal[0], goal[1] + 0.5f, goal[2], red*0.8f, g*0.2f, b*0.2f, a*1);
         }
 
@@ -140,7 +140,7 @@ public class Game {
             glScalef(scale, scale, scale);
 
             default_material.Update();
-            r.BindTexture2D(tex_earth);
+            r.BindTexture2D(0, tex_earth);
             r.DrawSphere(0, 0, 0, red,g,b,a);
             glPopMatrix();
 
@@ -165,7 +165,7 @@ public class Game {
 
     private void DrawFloor(float red, float green, float blue, float alpha) {
         float step = 1.0f;
-        r.BindTexture2D(tex_grass);
+        r.BindTexture2D(0, tex_grass);
         glColor4f(red,green,blue,alpha);
         glBegin(GL_TRIANGLES);
         for (float x = -level_width; x < level_width; x += step) {
@@ -404,7 +404,7 @@ public class Game {
         // Draw debug light source.
         {
             glDisable(GL_LIGHTING);
-            r.BindTexture2D(0);
+            r.BindTexture2D(0, 0);
             r.DrawSphere(light0.GetPositionX(), light0.GetPositionY(), light0.GetPositionZ(), 1, 1, 1, 1);
 
             glPushMatrix();

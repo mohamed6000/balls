@@ -139,7 +139,7 @@ public class BloomPass {
     
     private int CreateTextureHDR(int w, int h) {
         int texture = glGenTextures();
-        renderer.BindTexture2D(texture);
+        renderer.BindTexture2D(0, texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -193,7 +193,7 @@ public class BloomPass {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glBindRenderbuffer(GL_FRAMEBUFFER, 0);
         glActiveTexture(GL_TEXTURE0);
-        renderer.BindTexture2D(0);
+        renderer.BindTexture2D(0, 0);
     }
 
     private int CreateProgram(String vertex_source, String fragment_source) {
@@ -274,7 +274,7 @@ public class BloomPass {
         glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(bright_program);
         glActiveTexture(GL_TEXTURE0);
-        renderer.BindTexture2D(scene_texture);
+        renderer.BindTexture2D(0, scene_texture);
         glUniform1i(bright_scene_texture_loc, 0);
         glUniform1f(bright_threshold_loc, bright_threshold);
         DrawFullscreenQuad();
@@ -285,7 +285,7 @@ public class BloomPass {
         glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
-        renderer.BindTexture2D(bright_texture);
+        renderer.BindTexture2D(0, bright_texture);
         glUniform1i(blur_source_texture_loc, 0);
         glUniform2f(blur_texel_step_loc, 1.0f / bloom_width, 0);
         DrawFullscreenQuad();
@@ -296,7 +296,7 @@ public class BloomPass {
         glViewport(0,0,bloom_width,bloom_height);
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
-        renderer.BindTexture2D(blur_texture[0]);
+        renderer.BindTexture2D(0, blur_texture[0]);
         glUniform1i(blur_source_texture_loc, 0);
         glUniform2f(blur_texel_step_loc, 0, 1.0f / bloom_height);
         DrawFullscreenQuad();
@@ -306,9 +306,9 @@ public class BloomPass {
         glViewport(0,0,scene_width,scene_height);
         glUseProgram(composite_program);
         glActiveTexture(GL_TEXTURE0);
-        renderer.BindTexture2D(scene_texture);
+        renderer.BindTexture2D(0, scene_texture);
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, blur_texture[1]);
+        renderer.BindTexture2D(1, blur_texture[1]);
         glUniform1i(composite_scene_texture_loc, 0);
         glUniform1i(composite_bloom_texture_loc, 1);
         glUniform1f(composite_bloom_strength_loc, bloom_strength);
@@ -316,9 +316,9 @@ public class BloomPass {
 
         glUseProgram(0);
         glActiveTexture(GL_TEXTURE1);
-        renderer.BindTexture2D(0);
+        renderer.BindTexture2D(1, 0);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        renderer.BindTexture2D(0, 0);
 
         // Restore state.
         glEnable(GL_DEPTH_TEST);
