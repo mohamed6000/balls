@@ -80,6 +80,8 @@ public class Camera {
     public float[] GetTarget()       { return target; }
 
     public void Update(float dt, boolean allow_camera_rotation, double delta_x, double delta_y, float pointer_scroll) {
+        radius += -pointer_scroll;
+
         if (allow_camera_rotation) {
             rotation[0] += -delta_y * pointer_sensitivity;
             rotation[1] += -delta_x * pointer_sensitivity;
@@ -87,7 +89,6 @@ public class Camera {
             if (radius < radius_min) radius = radius_min;
         }
         
-        radius += -pointer_scroll;
         if (rotation[0] < angle_min) rotation[0] = angle_min;
         if (rotation[0] > angle_max) rotation[0] = angle_max;
 
