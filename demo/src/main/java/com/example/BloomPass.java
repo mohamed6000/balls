@@ -145,6 +145,17 @@ public class BloomPass {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_HALF_FLOAT, 0);
+        return texture;
+    }
+
+    private int CreateTextureBloom(int w, int h) {
+        int texture = glGenTextures();
+        renderer.BindTexture2D(0, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_R11F_G11F_B10F, w, h, 0, GL_RGB, GL_UNSIGNED_INT_10F_11F_11F_REV, 0);
         return texture;
     }
@@ -152,8 +163,8 @@ public class BloomPass {
     private void Resize(int new_width, int new_height) {
         scene_width  = new_width;
         scene_height = new_height;
-        bloom_width  = Math.max(1, scene_width/4);
-        bloom_height = Math.max(1, scene_height/4);
+        bloom_width  = Math.max(1, scene_width/2);
+        bloom_height = Math.max(1, scene_height/2);
 
         if (scene_fbo   != 0) glDeleteFramebuffers(scene_fbo);
         if (bright_fbo  != 0) glDeleteFramebuffers(bright_fbo);
@@ -181,13 +192,13 @@ public class BloomPass {
         CheckFramebuffer("scene");
 
         // Half-resolution bright and blur targets.
-        bright_texture = CreateTextureHDR(bloom_width, bloom_height);
+        bright_texture = CreateTextureBloom(bloom_width, bloom_height);
         bright_fbo = CreateRenderTarget(bright_texture, "Bright Extraction");
 
-        blur_texture[0] = CreateTextureHDR(bloom_width, bloom_height);
+        blur_texture[0] = CreateTextureBloom(bloom_width, bloom_height);
         blur_fbo[0] = CreateRenderTarget(blur_texture[0], "Horizontal Blur");
 
-        blur_texture[1] = CreateTextureHDR(bloom_width, bloom_height);
+        blur_texture[1] = CreateTextureBloom(bloom_width, bloom_height);
         blur_fbo[1] = CreateRenderTarget(blur_texture[1], "Vertical Blur");
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
