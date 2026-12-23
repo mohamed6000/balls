@@ -154,8 +154,10 @@ public class BloomPass {
 
         scene_depth = glGenRenderbuffers();
         glBindRenderbuffer(GL_RENDERBUFFER, scene_depth);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, scene_width, scene_height);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, scene_depth);
+        // glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, scene_width, scene_height);
+        // glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, scene_depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, scene_width, scene_height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, scene_depth);
         CheckFramebuffer("scene");
 
         // Half-resolution bright and blur targets.
@@ -264,7 +266,7 @@ public class BloomPass {
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, bright_texture);
-        glUniform1f(glGetUniformLocation(blur_program, "source_texture"), 0);
+        glUniform1i(glGetUniformLocation(blur_program, "source_texture"), 0);
         glUniform2f(glGetUniformLocation(blur_program, "texel_step"), 1.0f / bloom_width, 0);
         DrawFullscreenQuad();
         
@@ -275,7 +277,7 @@ public class BloomPass {
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, blur_texture[0]);
-        glUniform1f(glGetUniformLocation(blur_program, "source_texture"), 0);
+        glUniform1i(glGetUniformLocation(blur_program, "source_texture"), 0);
         glUniform2f(glGetUniformLocation(blur_program, "texel_step"), 0, 1.0f / bloom_height);
         DrawFullscreenQuad();
 

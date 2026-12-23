@@ -41,7 +41,6 @@ public class App
             Game game = new Game(window, r, font, emitter, camera, texture_ids);
 
             float[] background_color = {0.018f, 0.03f, 0.052f, 1};
-            // float[] background_color = {0.35f, 0.42f, 0.48f, 1};
             double last_pointer_x = 0, last_pointer_y = 0;
             int render_target_width = 0, render_target_height = 0;
 
@@ -98,15 +97,18 @@ public class App
                 if (window.IsButtonPressed(Button.ACTION)) {
                     if (program_state == ProgramState.LIVE_DATA) {
                         program_state = ProgramState.GAME;
+                        camera.UpdateParams(-80, 80, 3, 18, 7);
                         camera.SetPosition(0, 0, 0);
                         camera.SetRotation(0, 0);
                         window.PointerLockAndHide(true);
+                        background_color = new float[]{0.35f, 0.42f, 0.48f, 1};
                     } else if (program_state == ProgramState.GAME) {
                         program_state = ProgramState.LIVE_DATA;
                         live_data.ResetState();
                         camera.SetPosition(0, 0, 0);
                         camera.SetRotation(0, 0);
                         window.PointerLockAndHide(false);
+                        background_color = new float[]{0.018f, 0.03f, 0.052f, 1};
                     }
                 }
 
@@ -128,9 +130,9 @@ public class App
                 // glViewport(0, 0, render_target_width, render_target_height);
                 glClearColor(background_color[0], background_color[1], background_color[2], background_color[3]);
                 glClearDepth(1.0f);
-                // glClearStencil(0);
-                // glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
-                glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+                glClearStencil(0);
+                glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_STENCIL_BUFFER_BIT);
+                // glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
                 
                 // Perspective view.
                 glMatrixMode(GL_PROJECTION);
