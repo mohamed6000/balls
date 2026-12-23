@@ -3,7 +3,6 @@ package com.example;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL12.*;
 import static org.lwjgl.opengl.GL13.*;
-import static org.lwjgl.opengl.GL14.*;
 import static org.lwjgl.opengl.GL20.*;
 import static org.lwjgl.opengl.GL30.*;
 
@@ -22,6 +21,15 @@ public class BloomPass {
 
     private float bloom_strength;
     private float bright_threshold;
+
+    // Shader loc.
+    private int bright_scene_texture_loc;
+    private int bright_threshold_loc;
+    private int blur_source_texture_loc;
+    private int blur_texel_step_loc;
+    private int composite_scene_texture_loc;
+    private int composite_bloom_texture_loc;
+    private int composite_bloom_strength_loc;
 
     private static final String VERTEX_SHADER = 
         "#version 120\n" +
@@ -73,6 +81,15 @@ public class BloomPass {
         bright_program    = CreateProgram(VERTEX_SHADER, BRIGHT_FRAGMENT);
         blur_program      = CreateProgram(VERTEX_SHADER, BLUR_FRAGMENT);
         composite_program = CreateProgram(VERTEX_SHADER, COMPOSITE_FRAGMENT);
+
+        bright_scene_texture_loc = glGetUniformLocation(bright_program, "scene_texture");
+        bright_threshold_loc = glGetUniformLocation(bright_program, "bright_threshold");
+        blur_source_texture_loc = glGetUniformLocation(blur_program, "source_texture");
+        blur_texel_step_loc = glGetUniformLocation(blur_program, "texel_step");
+        composite_scene_texture_loc = glGetUniformLocation(composite_program, "scene_texture");
+        composite_bloom_texture_loc = glGetUniformLocation(composite_program, "bloom_texture");
+        composite_bloom_strength_loc = glGetUniformLocation(composite_program, "bloom_strength");
+
         bloom_strength = 1.25f;
         bright_threshold = 1.0f;
         Resize(initial_width, initial_height);
@@ -125,15 +142,16 @@ public class BloomPass {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, 0);
+        // glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, 0);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R11F_G11F_B10F, w, h, 0, GL_RGB, GL_UNSIGNED_INT_10F_11F_11F_REV, 0);
         return texture;
     }
     
     private void Resize(int new_width, int new_height) {
         scene_width  = new_width;
         scene_height = new_height;
-        bloom_width  = Math.max(1, scene_width/2);
-        bloom_height = Math.max(1, scene_height/2);
+        bloom_width  = Math.max(1, scene_width/4);
+        bloom_height = Math.max(1, scene_height/4);
 
         if (scene_fbo   != 0) glDeleteFramebuffers(scene_fbo);
         if (bright_fbo  != 0) glDeleteFramebuffers(bright_fbo);
@@ -255,8 +273,8 @@ public class BloomPass {
         glUseProgram(bright_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, scene_texture);
-        glUniform1i(glGetUniformLocation(bright_program, "scene_texture"), 0);
-        glUniform1f(glGetUniformLocation(bright_program, "bright_threshold"), bright_threshold);
+        glUniform1i(bright_scene_texture_loc, 0);
+        glUniform1f(bright_threshold_loc, bright_threshold);
         DrawFullscreenQuad();
 
         // Horizontal blur.
@@ -266,8 +284,8 @@ public class BloomPass {
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, bright_texture);
-        glUniform1i(glGetUniformLocation(blur_program, "source_texture"), 0);
-        glUniform2f(glGetUniformLocation(blur_program, "texel_step"), 1.0f / bloom_width, 0);
+        glUniform1i(blur_source_texture_loc, 0);
+        glUniform2f(blur_texel_step_loc, 1.0f / bloom_width, 0);
         DrawFullscreenQuad();
         
         // Vertical blur.
@@ -277,8 +295,8 @@ public class BloomPass {
         glUseProgram(blur_program);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, blur_texture[0]);
-        glUniform1i(glGetUniformLocation(blur_program, "source_texture"), 0);
-        glUniform2f(glGetUniformLocation(blur_program, "texel_step"), 0, 1.0f / bloom_height);
+        glUniform1i(blur_source_texture_loc, 0);
+        glUniform2f(blur_texel_step_loc, 0, 1.0f / bloom_height);
         DrawFullscreenQuad();
 
         // Composite scene + blurred bright areas to the actual window.
@@ -289,9 +307,9 @@ public class BloomPass {
         glBindTexture(GL_TEXTURE_2D, scene_texture);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, blur_texture[1]);
-        glUniform1i(glGetUniformLocation(composite_program, "scene_texture"), 0);
-        glUniform1i(glGetUniformLocation(composite_program, "bloom_texture"), 1);
-        glUniform1f(glGetUniformLocation(composite_program, "bloom_strength"), bloom_strength);
+        glUniform1i(composite_scene_texture_loc, 0);
+        glUniform1i(composite_bloom_texture_loc, 1);
+        glUniform1f(composite_bloom_strength_loc, bloom_strength);
         DrawFullscreenQuad();
 
         glUseProgram(0);

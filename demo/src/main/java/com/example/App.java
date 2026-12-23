@@ -97,7 +97,7 @@ public class App
                 if (window.IsButtonPressed(Button.ACTION)) {
                     if (program_state == ProgramState.LIVE_DATA) {
                         program_state = ProgramState.GAME;
-                        camera.UpdateParams(-80, 80, 3, 18, 7);
+                        camera.UpdateParams(-80, 80, 2, 18, 7);
                         camera.SetPosition(0, 0, 0);
                         camera.SetRotation(0, 0);
                         window.PointerLockAndHide(true);
