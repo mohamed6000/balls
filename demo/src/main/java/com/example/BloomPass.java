@@ -88,7 +88,7 @@ public class BloomPass {
         if (bright_texture != 0)  glDeleteTextures(bright_texture);
         if (blur_texture[0] != 0) glDeleteTextures(blur_texture[0]);
         if (blur_texture[1] != 0) glDeleteTextures(blur_texture[1]);
-        if (scene_depth != 0)     glDeleteTextures(scene_depth);
+        if (scene_depth != 0)     glDeleteRenderbuffers(scene_depth);
 
         if (bright_program != 0) glDeleteProgram(bright_program);
         if (blur_program != 0) glDeleteProgram(blur_program);
@@ -144,7 +144,7 @@ public class BloomPass {
         if (bright_texture  != 0) glDeleteTextures(bright_texture);
         if (blur_texture[0] != 0) glDeleteTextures(blur_texture[0]);
         if (blur_texture[1] != 0) glDeleteTextures(blur_texture[1]);
-        if (scene_depth     != 0) glDeleteTextures(scene_depth);
+        if (scene_depth     != 0) glDeleteRenderbuffers(scene_depth);
 
         // Full-resolution scene color target.
         scene_texture = CreateTextureHDR(scene_width, scene_height);
