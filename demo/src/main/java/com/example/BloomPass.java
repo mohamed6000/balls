@@ -94,7 +94,7 @@ public class BloomPass {
 
         bloom_strength = 1.25f;
         bright_threshold = 1.0f;
-        Resize(initial_width, initial_height);
+        Resize(initial_width, initial_height, true);
     }
 
     public void Release() {
@@ -160,11 +160,16 @@ public class BloomPass {
         return texture;
     }
     
-    private void Resize(int new_width, int new_height) {
+    private void Resize(int new_width, int new_height, boolean use_half_size) {
         scene_width  = new_width;
         scene_height = new_height;
-        bloom_width  = Math.max(1, scene_width/2);
-        bloom_height = Math.max(1, scene_height/2);
+        if (use_half_size) {
+            bloom_width  = Math.max(1, scene_width/2);
+            bloom_height = Math.max(1, scene_height/2);
+        } else {
+            bloom_width  = Math.max(1, scene_width/4);
+            bloom_height = Math.max(1, scene_height/4);
+        }
 
         if (scene_fbo   != 0) glDeleteFramebuffers(scene_fbo);
         if (bright_fbo  != 0) glDeleteFramebuffers(bright_fbo);
@@ -241,10 +246,10 @@ public class BloomPass {
         return shader;
     }
 
-    public void BeginPass(int w, int h) {
+    public void BeginPass(int w, int h, boolean use_half_size) {
         if (w <= 0 || h <= 0) return;
         if (w != scene_width || h != scene_height) {
-            Resize(w, h);
+            Resize(w, h, use_half_size);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, scene_fbo);
         glViewport(0,0,scene_width,scene_height);

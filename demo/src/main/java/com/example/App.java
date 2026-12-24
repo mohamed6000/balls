@@ -126,7 +126,7 @@ public class App
                 emitter.Update(dt);
 
                 // Render.
-                bloom.BeginPass(render_target_width, render_target_height);
+                bloom.BeginPass(render_target_width, render_target_height, (program_state == ProgramState.LIVE_DATA));
                 // glViewport(0, 0, render_target_width, render_target_height);
                 glClearColor(background_color[0], background_color[1], background_color[2], background_color[3]);
                 glClearDepth(1.0f);
